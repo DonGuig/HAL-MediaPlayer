@@ -1,9 +1,9 @@
 # TODO
 
-- [ ] Add IP settings for Wi-Fi
+- [x] Add IP settings for Wi-Fi
 - [ ] Add Wi-Fi hotspot
 - [ ] Add audio equalization
-- [ ] Add gateway to IP settings
+- [x] Add gateway to IP settings
 - [ ] Add dropdown list for HiFiBerry devices
 - [ ] Add dropdown list to select video output resolution and refresh rate
 - [ ] **Select the Wi-Fi country from the web UI** (fixed to `FR` until then).
