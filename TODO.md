@@ -1,7 +1,7 @@
 # TODO
 
 - [x] Add IP settings for Wi-Fi
-- [ ] Add Wi-Fi hotspot
+- [x] Add Wi-Fi hotspot
 - [ ] Add audio equalization
 - [x] Add gateway to IP settings
 - [ ] Add dropdown list for HiFiBerry devices

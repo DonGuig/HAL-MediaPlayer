@@ -92,7 +92,20 @@ The three big breaking changes:
 - [x] Cloud-init network config is disabled and the Wi-Fi country is set by the script. The raspi-config step is gone from the README.
 - [x] **Verified with a cable**: DHCP; no DHCP server (169.254.x.x appears, and only then); fixed IP; settings changed while unplugged apply on plug-in, for both DHCP and fixed IP.
 - [x] `netplan` doesn't recreate profiles on boot now that cloud-init's network config is disabled.
-- [ ] **Release image must hold no Wi-Fi credentials**: remove the `network-config` seed from `/boot/firmware` (it holds a password in clear text), the Wi-Fi profiles in `/etc/NetworkManager/system-connections/`, and leftover `/etc/netplan/90-NM-*.yaml` files.
+- [ ] **Release image must hold no Wi-Fi credentials**: remove the `network-config` seed from `/boot/firmware` (it holds a password in clear text), the Wi-Fi profiles in `/etc/NetworkManager/system-connections/`, and leftover `/etc/netplan/90-NM-*.yaml` files. That includes the `halmp-hotspot` profile, so each player creates its own (with its own SSID) on first boot.
+
+**Hotspot** (the player's own Wi-Fi network)
+- [x] **Decisions**: one Wi-Fi card with three modes (Off, Join a network, Hotspot), since the chip does one or the other. No automatic fallback to the hotspot. **On by default** on a new install and after a factory reset. **Local only**: devices on the hotspot reach the player, not the internet or the wired network.
+- [x] NetworkManager profile `halmp-hotspot` (`utils/network.py`): AP mode, WPA2-AES without PMF, `ipv4.method shared` on `192.168.4.1/24` (dnsmasq hands out addresses), `ipv4.forwarding no` (NetworkManager 1.52+; retried without it on older versions). 2.4 GHz channel 6, or 5 GHz channel 36 when the chip has it. The mode lives in the profile's autoconnect, so it survives a reboot.
+- [x] Factory settings: SSID `HAL-MediaPlayer-XXXX` (end of the wlan0 MAC), password `halmediaplayer`, 2.4 GHz. The server creates the profile at startup when it's missing, and starts it unless Wi-Fi is already connected to a network (an updated player keeps its connection). Factory reset recreates it, started.
+- [x] Web UI: mode selector; the hotspot panel has SSID, password, band, the player's address, a factory password warning and a QR code to join. Switching away from the Wi-Fi the page uses asks first, and shows where to find the player afterwards.
+- [ ] Check that `dnsmasq-base` is on Trixie Lite (needed by `ipv4.method shared`); add it to the package list (§13).
+- [ ] Verify on hardware (Pi 3, Pi 4, Pi 5 when available):
+  - [ ] First start without `halmp-hotspot`: the hotspot appears; join from Android and iOS, open http://192.168.4.1.
+  - [ ] Change SSID, password and band from the UI; the QR code joins; no 5 GHz option on a Pi 3B.
+  - [ ] Hotspot → Join a network → Off → Hotspot, each surviving a reboot. A failed join from Hotspot mode brings the hotspot back.
+  - [ ] With eth0 on a network with internet, a device on the hotspot can't reach the internet or other wired hosts, but reaches the player.
+  - [ ] Factory reset: hotspot back with its factory settings, wired on 192.168.1.2.
 
 **Web client**
 - [x] **Request timeout**: connecting to Wi-Fi now has a 35 s client timeout and a 25 s `nmcli` limit, instead of 4 s and 90 s. The Apply button shows progress, and losing contact (the player moved to the new network) shows a warning instead of an error.

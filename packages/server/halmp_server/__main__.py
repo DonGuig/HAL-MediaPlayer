@@ -10,6 +10,7 @@ from .vlc_handler import VLC_Handler
 from .config_handler import ConfigHandler
 from .http_api import http_api
 from .utils import undervoltage
+from .utils import network
 
 
 accepted_media_extensions = ["mp4", "mov", "mp3", "wav", "flac", "aac", "aiff"]
@@ -96,12 +97,21 @@ def broadcast_player_status():
         socketio.sleep(PLAYER_STATUS_MIN_INTERVAL_S)
 
 
+def ensure_hotspot_profile():
+    try:
+        network.ensure_hotspot_profile()
+    except Exception as e:
+        # Not on a Pi, or NetworkManager refused: the rest of the player still works
+        print(f"Could not set up the hotspot: {e}")
+
+
 if __name__ == "__main__":
     cfg_handler: ConfigHandler = ConfigHandler()
     vlc_handler = VLC_Handler()
     port = int(os.getenv("VITE_SERVER_PORT", 80))
     print("Starting server on port %s" % port)
     socketio.start_background_task(broadcast_player_status)
+    socketio.start_background_task(ensure_hotspot_profile)
     socketio.start_background_task(undervoltage.watch, lambda: socketio.emit("undervoltage"))
     socketio.run(
         app, debug=False, host="0.0.0.0", port=port, allow_unsafe_werkzeug=True

@@ -511,6 +511,41 @@ def set_is_wifi_active():
         return network_error_response(e)
 
 
+@http_api.get('/api/getWifiMode')
+def get_wifi_mode():
+    try:
+        return {"mode": network.get_wifi_mode()}
+    except Exception as e:
+        return network_error_response(e)
+
+
+@http_api.post('/api/setWifiOff')
+def set_wifi_off():
+    try:
+        network.set_wifi_off()
+        return Response(status=200)
+    except Exception as e:
+        return network_error_response(e)
+
+
+@http_api.get('/api/getHotspot')
+def get_hotspot():
+    try:
+        return network.get_hotspot()
+    except Exception as e:
+        return network_error_response(e)
+
+
+@http_api.post('/api/setHotspot')
+def set_hotspot():
+    try:
+        network.set_hotspot(request.json["SSID"], request.json["pass"],
+                            request.json["band"])
+        return Response(status=200)
+    except Exception as e:
+        return network_error_response(e)
+
+
 @http_api.get('/api/getCurrentWifi')
 def get_current_wifi():
     try:
@@ -647,6 +682,12 @@ def factory_reset():
         print('removed media file')
 
         network.forget_known_wifis()
+
+        # the hotspot back on, with its factory name and password
+
+        network.reset_hotspot()
+
+        print('reset the hotspot')
 
         # put eth0 on the factory fixed IP
 
