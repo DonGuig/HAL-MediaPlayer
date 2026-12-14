@@ -101,11 +101,12 @@ The three big breaking changes:
 - [x] Factory settings: SSID `HAL-MediaPlayer-XXXX` (end of the wlan0 MAC), password `halmediaplayer`, 2.4 GHz. The server writes them at startup when `/etc/hostapd/halmp.conf` is missing, and starts the hotspot unless Wi-Fi is already connected to a network (an updated player keeps its connection). Factory reset writes them again, started. The NetworkManager profile of the first version is deleted when found.
 - [x] Web UI: mode selector; the hotspot panel has SSID, password, band, the player's address, a factory password warning and a QR code to join. Switching away from the Wi-Fi the page uses asks first, and shows where to find the player afterwards.
 - [x] `setup_network.sh` installs `hostapd` (and `dnsmasq-base` if missing; it is on Trixie Lite), disables the stock `hostapd.service` and installs the two units. Add both packages to the package list (§13).
-- [ ] Verify on hardware (Pi 3, Pi 4, Pi 5 when available):
-  - [ ] First start without `/etc/hostapd/halmp.conf`: the hotspot appears; join from Android, iOS and macOS, get an address, open http://192.168.4.1.
+- [ ] Verify on hardware. Pi 3B done except where noted; **Pi 4 and Pi 5 still to do**, including 5 GHz:
+  - [x] Pi 3B: after updating from the NetworkManager version, the hotspot comes up with the factory settings, and Android and macOS join it. iOS still to try.
   - [ ] Change SSID, password and band from the UI; the QR code joins; no 5 GHz option on a Pi 3B.
-  - [ ] Hotspot → Join a network → Off → Hotspot, each surviving a reboot. A failed join from Hotspot mode brings the hotspot back.
-  - [ ] With eth0 on a network with internet, a device on the hotspot can't reach the internet or other wired hosts, but reaches the player.
+  - [x] Pi 3B: Hotspot → Join a network → Off → Hotspot, each surviving a reboot.
+  - [ ] A failed join from Hotspot mode brings the hotspot back.
+  - Not tested, by decision (not critical): that a device on the hotspot can't reach the internet or other wired hosts. It holds by construction: no router announced, nothing routes between wlan0 and eth0.
   - [ ] Factory reset: hotspot back with its factory settings, wired on 192.168.1.2.
 
 **Web client**
