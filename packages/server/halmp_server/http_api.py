@@ -10,7 +10,7 @@ import magic
 import __main__
 
 from .utils import network
-from .utils.boot_config import CONFIG_TXT_PATH, write_config_txt, apply_video_mode, is_overlay_active, get_pi_model, get_pi_name, default_audio_output
+from .utils.boot_config import CONFIG_TXT_PATH, write_config_txt, apply_video_mode, is_overlay_active, get_pi_model, get_pi_name, default_audio_output, has_hifiberry_overlay
 
 http_api = Blueprint("http_api", __name__)
 
@@ -345,6 +345,12 @@ def set_audio_output():
         return Response(status=200)
     except Exception as e:
         return Response(str(e), status=500)
+
+
+@http_api.get('/api/getHifiberryOverlay')
+def get_hifiberry_overlay():
+    # null when config.txt can't be read
+    return {"configured": has_hifiberry_overlay()}
 
 
 @http_api.get('/api/getHostname')

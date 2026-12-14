@@ -30,6 +30,8 @@ class Player {
   // Full board name with its RAM. Null when not running on a Pi
   piName = $state<string | null>(null);
   rebootPrompt = $state<string | null>(null);
+  // Whether config.txt loads a HiFiBerry overlay. Null until known, or when config.txt can't be read
+  hifiberryOverlay = $state<boolean | null>(null);
 
   #wentDown = false;
 
@@ -61,6 +63,11 @@ class Player {
     const res = await api.get<{ model: string; name: string | null }>("/getPiModel", { silent: true });
     this.piModel = res.model;
     this.piName = res.name;
+  }
+
+  async refreshHifiberryOverlay() {
+    const res = await api.get<{ configured: boolean | null }>("/getHifiberryOverlay", { silent: true });
+    this.hifiberryOverlay = res.configured;
   }
 
   refreshAll() {

@@ -60,6 +60,7 @@
     if (await send("/sendConfigTXT", { body: { txt: configTxt } })) {
       editing = false;
       toast.success("config.txt saved");
+      player.refreshHifiberryOverlay().catch(() => {});
       player.askForReboot();
     }
     saving = false;

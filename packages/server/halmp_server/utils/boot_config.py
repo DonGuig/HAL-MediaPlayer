@@ -105,6 +105,19 @@ def default_audio_output() -> str:
     return "HDMI" if is_pi5() else "jack"
 
 
+HIFIBERRY_OVERLAY_RE = re.compile(r"^\s*dtoverlay\s*=\s*hifiberry-", re.IGNORECASE)
+
+
+def has_hifiberry_overlay() -> bool | None:
+    """ Whether config.txt loads a HiFiBerry overlay (an uncommented dtoverlay=hifiberry-... line).
+    None when config.txt can't be read (not running on a Pi). """
+    try:
+        with open(CONFIG_TXT_PATH, 'r') as f:
+            return any(HIFIBERRY_OVERLAY_RE.match(line) for line in f)
+    except OSError:
+        return None
+
+
 def is_overlay_active() -> bool:
     # raspi-config prints 0 when the root filesystem is currently an overlay
     result = subprocess.run(['sudo', 'raspi-config', 'nonint', 'get_overlay_now'],

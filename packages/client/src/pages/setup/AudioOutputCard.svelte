@@ -1,6 +1,8 @@
 <script lang="ts">
   import { onMount } from "svelte";
   import * as Card from "$lib/components/ui/card";
+  import * as Alert from "$lib/components/ui/alert";
+  import TriangleAlertIcon from "@lucide/svelte/icons/triangle-alert";
   import Segmented from "$lib/components/Segmented.svelte";
   import { player } from "$lib/player.svelte";
   import { api, send } from "$lib/api";
@@ -28,7 +30,10 @@
     setTimeout(load, 500);
   }
 
-  onMount(load);
+  onMount(() => {
+    load();
+    player.refreshHifiberryOverlay().catch(() => {});
+  });
 </script>
 
 <Card.Root>
@@ -38,5 +43,14 @@
   </Card.Header>
   <Card.Content>
     <Segmented label="Audio output" {options} value={output} disabled={player.overlayActive} onchange={change} />
+    {#if output === "Hifiberry" && player.hifiberryOverlay === false}
+      <Alert.Root class="mt-4 border-amber-500/40">
+        <TriangleAlertIcon class="text-amber-600 dark:text-amber-400" />
+        <Alert.Title>No HiFiBerry overlay configured</Alert.Title>
+        <Alert.Description>
+          You need to configure an overlay in /boot/firmware/config.txt for HiFiBerry to work. You also need to reboot after doing so.
+        </Alert.Description>
+      </Alert.Root>
+    {/if}
   </Card.Content>
 </Card.Root>
