@@ -17,27 +17,88 @@ MANAGED_CMDLINE_PREFIXES = ("video=HDMI-A-1:", "video=Composite-1:", "vc4.tv_nor
 
 BOOT_CONFIGS_PATH = Path(__file__).parents[1] / "resources" / "boot_configs"
 
-# config.txt fragments (each starts in [all]) and cmdline.txt values for each video mode
-VIDEO_MODES = {
-    "HDMI": {
-        "fragments": ["common.txt"],
-        "cmdline": [],
-    },
-    "HDMIForce1080p60": {
-        # D forces the output on even if no display is detected (was hdmi_force_hotplug)
-        "fragments": ["common.txt"],
-        "cmdline": ["video=HDMI-A-1:1920x1080M@60D"],
-    },
-    "CompositePAL": {
-        "fragments": ["common.txt", "composite.txt"],
-        "cmdline": ["vc4.tv_norm=PAL", "video=Composite-1:720x576@50ie"],
-    },
-    "CompositeNTSC": {
-        "fragments": ["common.txt", "composite.txt"],
-        "cmdline": ["vc4.tv_norm=NTSC", "video=Composite-1:720x480@60ie"],
-    },
+# HDMI signal types: id -> (width, height, refresh in Hz, interlaced). "auto" lets the display decide.
+# An interlaced refresh is the field rate (1080i50 = 25 frames, 50 fields per second).
+HDMI_MODES = {
+    "2160p60": (3840, 2160, 60, False),
+    "2160p50": (3840, 2160, 50, False),
+    "2160p30": (3840, 2160, 30, False),
+    "2160p25": (3840, 2160, 25, False),
+    "2160p24": (3840, 2160, 24, False),
+    "1080p60": (1920, 1080, 60, False),
+    "1080p50": (1920, 1080, 50, False),
+    "1080p30": (1920, 1080, 30, False),
+    "1080p25": (1920, 1080, 25, False),
+    "1080p24": (1920, 1080, 24, False),
+    "1080i60": (1920, 1080, 60, True),
+    "1080i50": (1920, 1080, 50, True),
+    "720p60": (1280, 720, 60, False),
+    "720p50": (1280, 720, 50, False),
+    "576p50": (720, 576, 50, False),
+    "480p60": (720, 480, 60, False),
+    "576i50": (720, 576, 50, True),
+    "480i60": (720, 480, 60, True),
 }
-COMPOSITE_MODES = ("CompositePAL", "CompositeNTSC")
+HDMI_AUTO = "auto"
+
+# Composite norms: id -> vc4.tv_norm value and line count (576 = 625 lines/50 Hz, 480 = 525 lines/60 Hz).
+# PAL60 has no tv_norm name of its own: the driver uses PAL colour on a 525-line mode for it.
+COMPOSITE_NORMS = {
+    "PAL": ("PAL", 576),
+    "NTSC": ("NTSC", 480),
+    "SECAM": ("SECAM", 576),
+    "NTSC-J": ("NTSC-J", 480),
+    "PAL-M": ("PAL-M", 480),
+    "PAL-N": ("PAL-N", 576),
+    "PAL60": ("PAL", 480),
+}
+COMPOSITE_MODELINES = {576: "video=Composite-1:720x576@50ie", 480: "video=Composite-1:720x480@60ie"}
+
+
+def hdmi_cmdline(mode: str) -> list:
+    if mode == HDMI_AUTO:
+        return []
+    width, height, refresh, interlaced = HDMI_MODES[mode]
+    # M: CVT timings if the display's EDID has no matching mode; D: output on even with no display detected
+    return [f"video=HDMI-A-1:{width}x{height}M@{refresh}{'i' if interlaced else ''}D"]
+
+
+def composite_cmdline(norm: str) -> list:
+    tv_norm, lines = COMPOSITE_NORMS[norm]
+    return [f"vc4.tv_norm={tv_norm}", COMPOSITE_MODELINES[lines]]
+
+
+def video_settings(output: str, mode: str):
+    """ config.txt fragments (each starts in [all]) and cmdline.txt values for a video setting """
+    if output == "HDMI":
+        if mode != HDMI_AUTO and mode not in HDMI_MODES:
+            raise ValueError("Unknown HDMI mode %s" % mode)
+        if mode.startswith("2160") and get_pi_model() == "pi3":
+            raise ValueError("4K output needs a Raspberry Pi 4 or 5")
+        return ["common.txt"], hdmi_cmdline(mode)
+    if output == "Composite":
+        if mode not in COMPOSITE_NORMS:
+            raise ValueError("Unknown composite norm %s" % mode)
+        if is_pi5():
+            raise ValueError("Composite output is not supported on Raspberry Pi 5")
+        return ["common.txt", "composite.txt"], composite_cmdline(mode)
+    raise ValueError("Unknown video output %s" % output)
+
+
+def video_mode_from_cmdline(cmdline: str) -> dict:
+    """ The video setting that matches cmdline.txt. mode is None when its values weren't set
+    by HAL Media Player (edited by hand) """
+    values = sorted(v for v in cmdline.split() if v.startswith(MANAGED_CMDLINE_PREFIXES))
+    if not values:
+        return {"videoOutput": "HDMI", "mode": HDMI_AUTO}
+    for mode in HDMI_MODES:
+        if values == sorted(hdmi_cmdline(mode)):
+            return {"videoOutput": "HDMI", "mode": mode}
+    for norm in COMPOSITE_NORMS:
+        if values == sorted(composite_cmdline(norm)):
+            return {"videoOutput": "Composite", "mode": norm}
+    return {"videoOutput": "Composite" if any("Composite" in v or "tv_norm" in v for v in values) else "HDMI",
+            "mode": None}
 
 
 # SoC of each supported model. BCM2712 covers Pi 5, Pi 500 and CM5
@@ -178,19 +239,19 @@ def replace_cmdline_values(cmdline: str, values: list) -> str:
     return " ".join(kept + values) + "\n"
 
 
-def apply_video_mode(mode: str):
-    if mode not in VIDEO_MODES:
-        raise ValueError("Unknown video mode %s" % mode)
-    if mode in COMPOSITE_MODES and is_pi5():
-        raise ValueError("Composite output is not supported on Raspberry Pi 5")
+def get_video_mode() -> dict:
+    with open(CMDLINE_TXT_PATH, 'r') as f:
+        return video_mode_from_cmdline(f.read())
 
-    video_mode = VIDEO_MODES[mode]
-    block = "\n".join((BOOT_CONFIGS_PATH / f).read_text() for f in video_mode["fragments"])
+
+def apply_video_mode(output: str, mode: str):
+    fragments, cmdline_values = video_settings(output, mode)
+    block = "\n".join((BOOT_CONFIGS_PATH / f).read_text() for f in fragments)
 
     with open(CONFIG_TXT_PATH, 'r') as f:
         config = replace_managed_block(f.read(), block)
     with open(CMDLINE_TXT_PATH, 'r') as f:
-        cmdline = replace_cmdline_values(f.read(), video_mode["cmdline"])
+        cmdline = replace_cmdline_values(f.read(), cmdline_values)
 
     # Both files are checked above before either is written
     write_config_txt(config)

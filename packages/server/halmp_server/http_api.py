@@ -10,7 +10,7 @@ import magic
 import __main__
 
 from .utils import network
-from .utils.boot_config import CONFIG_TXT_PATH, write_config_txt, apply_video_mode, is_overlay_active, get_pi_model, get_pi_name, default_audio_output, has_hifiberry_overlay
+from .utils.boot_config import CONFIG_TXT_PATH, write_config_txt, apply_video_mode, get_video_mode, is_overlay_active, get_pi_model, get_pi_name, default_audio_output, has_hifiberry_overlay
 
 http_api = Blueprint("http_api", __name__)
 
@@ -418,11 +418,22 @@ def expandFS():
         return Response(err, status=500)
 
 
+@http_api.get('/api/getVideoOutput')
+def get_video_output():
+    try:
+        return get_video_mode()
+    except Exception as e:
+        return Response(str(e), status=500)
+
+
 @http_api.post('/api/setVideoOutput')
 def set_video_output():
     try:
-        apply_video_mode(request.json["videoOutput"])
+        # videoOutput: "HDMI" or "Composite"; mode: an HDMI signal type or "auto", or a composite norm
+        apply_video_mode(request.json["videoOutput"], request.json["mode"])
         return Response(status=200)
+    except (KeyError, ValueError) as e:
+        return network_error_response(e)
     except Exception as e:
         if hasattr(e, "stderr"):
             err = e.stderr
@@ -672,7 +683,7 @@ def factory_reset():
 
         # back to HDMI video output (config.txt managed block and cmdline.txt)
 
-        apply_video_mode("HDMI")
+        apply_video_mode("HDMI", "auto")
 
         print('set video output to HDMI')
 

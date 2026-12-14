@@ -8,40 +8,131 @@
   import LoaderIcon from "@lucide/svelte/icons/loader-circle";
   import FileCogIcon from "@lucide/svelte/icons/file-cog";
   import { toast } from "svelte-sonner";
+  import { onMount } from "svelte";
+  import Segmented from "$lib/components/Segmented.svelte";
+  import Field from "$lib/components/Field.svelte";
   import { player } from "$lib/player.svelte";
   import { api, send } from "$lib/api";
 
-  type VideoOutput = "HDMI" | "HDMIForce1080p60" | "CompositePAL" | "CompositeNTSC";
+  type VideoOutput = "HDMI" | "Composite";
+  type VideoSetting = { videoOutput: VideoOutput; mode: string | null };
+  type Option = { value: string; label: string };
+  type Group = { label: string | null; options: Option[] };
 
   const CONFIG_DOCS = "https://www.raspberrypi.com/documentation/computers/config_txt.html";
 
-  // The Pi 5 has no composite support in HAL Media Player
-  const modes = $derived<{ value: VideoOutput; label: string; detail: string }[]>([
-    { value: "HDMI", label: "HDMI", detail: "Follows what the connected screen supports." },
-    {
-      value: "HDMIForce1080p60",
-      label: "HDMI, force 1080p60",
-      detail: "Keeps the output on, for example to start the player before the screen.",
-    },
-    ...(player.isPi5
+  const hdmiMode = (id: string, size: string, rate: string): Option => ({ value: id, label: `${id} (${size}, ${rate})` });
+
+  // The Pi 3 can't output 4K
+  const hdmiGroups = $derived<Group[]>([
+    { label: null, options: [{ value: "auto", label: "Let the display decide" }] },
+    ...(player.piModel === "pi3"
       ? []
       : [
-          { value: "CompositePAL" as const, label: "Composite PAL", detail: "720x576, 50 Hz." },
-          { value: "CompositeNTSC" as const, label: "Composite NTSC", detail: "720x480, 60 Hz." },
+          {
+            label: "4K UHD",
+            options: ["60", "50", "30", "25", "24"].map((r) => hdmiMode(`2160p${r}`, "3840×2160", `${r} Hz`)),
+          },
         ]),
+    {
+      label: "Full HD",
+      options: [
+        ...["60", "50", "30", "25", "24"].map((r) => hdmiMode(`1080p${r}`, "1920×1080", `${r} Hz`)),
+        ...["60", "50"].map((r) => hdmiMode(`1080i${r}`, "1920×1080", `${r} fields/s`)),
+      ],
+    },
+    { label: "HD", options: ["60", "50"].map((r) => hdmiMode(`720p${r}`, "1280×720", `${r} Hz`)) },
+    {
+      label: "SD",
+      options: [
+        hdmiMode("576p50", "720×576", "50 Hz"),
+        hdmiMode("480p60", "720×480", "60 Hz"),
+        hdmiMode("576i50", "720×576", "50 fields/s"),
+        hdmiMode("480i60", "720×480", "60 fields/s"),
+      ],
+    },
   ]);
 
-  let applying = $state<VideoOutput | null>(null);
+  const compositeGroups: Group[] = [
+    {
+      label: null,
+      options: [
+        { value: "PAL", label: "PAL (Europe and most of the world, 576i 50 Hz)" },
+        { value: "NTSC", label: "NTSC (North America, 480i 60 Hz)" },
+      ],
+    },
+    {
+      label: "Other standards",
+      options: [
+        { value: "SECAM", label: "SECAM (older French and Eastern European TVs, 576i 50 Hz)" },
+        { value: "NTSC-J", label: "NTSC-J (Japan, 480i 60 Hz)" },
+        { value: "PAL-M", label: "PAL-M (Brazil, 480i 60 Hz)" },
+        { value: "PAL-N", label: "PAL-N (Argentina, Paraguay, Uruguay, 576i 50 Hz)" },
+        { value: "PAL60", label: "PAL60 (PAL colour at 60 Hz, 480i)" },
+      ],
+    },
+  ];
+
+  // The Pi 5 has no composite support in HAL Media Player
+  const outputs = $derived<{ value: VideoOutput; label: string }[]>([
+    { value: "HDMI", label: "HDMI" },
+    ...(player.isPi5 ? [] : [{ value: "Composite" as const, label: "Composite" }]),
+  ]);
+
+  // What config.txt and cmdline.txt hold now, and the choice being edited. Each output keeps its
+  // own choice, so switching between HDMI and Composite doesn't lose it
+  let current = $state<VideoSetting | null>(null);
+  let output = $state<VideoOutput>("HDMI");
+  let hdmi = $state("auto");
+  let composite = $state("PAL");
+
+  const mode = $derived(output === "HDMI" ? hdmi : composite);
+  const changed = $derived(current !== null && (current.videoOutput !== output || current.mode !== mode));
+  const detail = $derived(
+    output === "Composite"
+      ? "Composite output turns HDMI off."
+      : hdmi === "auto"
+        ? "Uses the display's preferred mode."
+        : "Sent even when no display is detected, for example if the player starts before the screen. The display must support it.",
+  );
+  const currentLabel = $derived.by(() => {
+    if (!current) return "";
+    if (current.mode === null) return `${current.videoOutput}, set by hand in cmdline.txt`;
+    const groups = current.videoOutput === "HDMI" ? hdmiGroups : compositeGroups;
+    const option = groups.flatMap((g) => g.options).find((o) => o.value === current!.mode);
+    return `${current.videoOutput}, ${option?.label ?? current.mode}`;
+  });
+
+  let applying = $state(false);
   let editing = $state(false);
   let configTxt = $state("");
   let loadingConfig = $state(false);
   let saving = $state(false);
 
-  async function setMode(value: VideoOutput) {
-    applying = value;
-    if (await send("/setVideoOutput", { body: { videoOutput: value } })) player.askForReboot();
-    applying = null;
+  async function load() {
+    try {
+      const res = await api.get<VideoSetting>("/getVideoOutput");
+      current = res;
+      output = res.videoOutput;
+      if (res.mode !== null) {
+        if (res.videoOutput === "HDMI") hdmi = res.mode;
+        else composite = res.mode;
+      }
+    } catch {
+      // The error is already shown
+    }
   }
+
+  async function apply() {
+    applying = true;
+    if (await send("/setVideoOutput", { body: { videoOutput: output, mode } })) {
+      player.askForReboot();
+      await load();
+    }
+    applying = false;
+  }
+
+  onMount(load);
 
   async function openEditor() {
     configTxt = "";
@@ -71,31 +162,55 @@
   <Card.Header>
     <Card.Title>Video output</Card.Title>
     <Card.Description>
-      Choosing a mode only rewrites the HAL Media Player block of config.txt and its video values in cmdline.txt.
-      HiFiBerry and other manual edits are kept.
+      Applying only rewrites the HAL Media Player block of config.txt and its video values in cmdline.txt.
+      HiFiBerry and other manual edits are kept. Changes take effect after a reboot.
     </Card.Description>
   </Card.Header>
   <Card.Content class="space-y-4">
-    <div class="grid gap-2 sm:grid-cols-2">
-      {#each modes as mode (mode.value)}
-        <Button
-          variant="outline"
-          class="h-auto flex-col items-start gap-0.5 whitespace-normal p-3 text-left"
-          disabled={player.overlayActive || applying !== null}
-          onclick={() => setMode(mode.value)}
-        >
-          <span class="flex items-center gap-1.5">
-            {#if applying === mode.value}<LoaderIcon class="animate-spin" />{/if}{mode.label}
-          </span>
-          <span class="text-xs font-normal text-muted-foreground">{mode.detail}</span>
-        </Button>
-      {/each}
-    </div>
+    {#if outputs.length > 1}
+      <Segmented label="Video output" options={outputs} value={output} disabled={player.overlayActive} onchange={(v) => (output = v)} />
+    {/if}
+    <Field id="video-mode" label={output === "HDMI" ? "Signal" : "Standard"}>
+      {#if output === "HDMI"}
+        {@render select(hdmiGroups, hdmi, (v) => (hdmi = v))}
+      {:else}
+        {@render select(compositeGroups, composite, (v) => (composite = v))}
+      {/if}
+    </Field>
+    <p class="text-xs text-muted-foreground">{detail}</p>
+    {#if currentLabel}
+      <p class="text-sm">Current: <span class="font-medium">{currentLabel}</span></p>
+    {/if}
+    <div class="flex flex-wrap gap-2">
+      <Button disabled={player.overlayActive || applying || !changed} onclick={apply}>
+        {#if applying}<LoaderIcon class="animate-spin" />{/if}Apply
+      </Button>
     <Button variant="secondary" disabled={player.overlayActive} onclick={openEditor}>
       <FileCogIcon />Edit /boot/firmware/config.txt
     </Button>
+    </div>
   </Card.Content>
 </Card.Root>
+
+{#snippet select(groups: Group[], value: string, onchange: (value: string) => void)}
+  <select
+    id="video-mode"
+    {value}
+    disabled={player.overlayActive}
+    onchange={(e) => onchange(e.currentTarget.value)}
+    class="h-8 w-full min-w-0 rounded-lg border border-input bg-transparent px-2 text-base outline-none transition-colors focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/50 disabled:cursor-not-allowed disabled:opacity-50 md:text-sm dark:bg-input/30 [&_option]:bg-popover [&_option]:text-popover-foreground"
+  >
+    {#each groups as group (group.label)}
+      {#if group.label}
+        <optgroup label={group.label}>
+          {#each group.options as option (option.value)}<option value={option.value}>{option.label}</option>{/each}
+        </optgroup>
+      {:else}
+        {#each group.options as option (option.value)}<option value={option.value}>{option.label}</option>{/each}
+      {/if}
+    {/each}
+  </select>
+{/snippet}
 
 <Dialog.Root bind:open={editing}>
   <Dialog.Content class="sm:max-w-2xl">

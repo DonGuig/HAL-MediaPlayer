@@ -157,7 +157,8 @@ The three big breaking changes:
 - [x] The text above the buttons says they only rewrite the managed block of `config.txt` and the video values of `cmdline.txt`.
 - [x] Composite PAL / NTSC hidden on Pi 5.
 - [x] The raw editor only covers `config.txt`, and says that `cmdline.txt` exists and why it isn't editable.
-- [ ] Show the current video mode, if wanted (nothing reports it today; it can be read from the managed block and `cmdline.txt`).
+- [x] Video output reworked: HDMI or Composite, then a dropdown. HDMI: "Let the display decide" or a forced signal (2160p60–24, hidden on Pi 3; 1080p60–24; 1080i60/50; 720p60/50; 576p50, 480p60, 576i50, 480i60), each written as `video=HDMI-A-1:<W>x<H>M@<rate>[i]D`. Composite: PAL, NTSC, SECAM, NTSC-J, PAL-M, PAL-N, PAL60 (`vc4.tv_norm=PAL` on a 525-line mode). The current setting is read back from `cmdline.txt` (`GET /api/getVideoOutput`) and changes go through an Apply button.
+  - [ ] Verify on hardware: interlaced HDMI (1080i, 576i, 480i), 4K on Pi 4, and each composite norm, SECAM and PAL60 especially.
 
 **Setup, audio**
 - [x] HiFiBerry note points to `/boot/firmware/config.txt`.
