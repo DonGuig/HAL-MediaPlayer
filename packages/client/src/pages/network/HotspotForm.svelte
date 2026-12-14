@@ -57,9 +57,12 @@
 
   const address = $derived(hotspot?.address ?? DEFAULT_ADDRESS);
   const ssidInvalid = $derived(ssid.length < 1 || new TextEncoder().encode(ssid).length > 32);
-  const passwordInvalid = $derived(password.length < 8 || password.length > 64);
+  // hostapd takes 8 to 63 printable ASCII characters
+  const passwordInvalid = $derived(password.length < 8 || password.length > 63 || /[^\x20-\x7e]/.test(password));
   const ssidError = $derived(touched.ssid && ssidInvalid ? "Between 1 and 32 characters" : "");
-  const passwordError = $derived(touched.password && passwordInvalid ? "Between 8 and 64 characters" : "");
+  const passwordError = $derived(
+    touched.password && passwordInvalid ? "8 to 63 characters, without accents or special letters" : "",
+  );
   const disabled = $derived(player.overlayActive);
   const edited = $derived(!hotspot || ssid !== hotspot.SSID || password !== hotspot.password || band !== hotspot.band);
   // Nothing to do when it already runs with these settings

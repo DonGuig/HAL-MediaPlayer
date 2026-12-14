@@ -13,5 +13,14 @@ Cmnd_Alias HALMP_FILES = \
     /usr/bin/tee /boot/firmware/config.txt, \
     /usr/bin/tee /boot/firmware/cmdline.txt, \
     /usr/bin/tee /sys/class/graphics/fb0/blank
+# Hotspot: its settings file (root only, it holds the password) and its unit
+Cmnd_Alias HALMP_HOTSPOT = \
+    /usr/bin/tee /etc/hostapd/halmp.conf, \
+    /usr/bin/cat /etc/hostapd/halmp.conf, \
+    /usr/bin/install -m 600 /dev/null /etc/hostapd/halmp.conf, \
+    /usr/bin/systemctl enable halmp-hotspot.service, \
+    /usr/bin/systemctl disable halmp-hotspot.service, \
+    /usr/bin/systemctl disable --now halmp-hotspot.service, \
+    /usr/bin/systemctl restart halmp-hotspot.service
 
-pi ALL=(root) NOPASSWD: HALMP_NETWORK, HALMP_POWER, HALMP_RASPI_CONFIG, HALMP_FILES
+pi ALL=(root) NOPASSWD: HALMP_NETWORK, HALMP_POWER, HALMP_RASPI_CONFIG, HALMP_FILES, HALMP_HOTSPOT

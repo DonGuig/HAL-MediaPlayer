@@ -1,0 +1,26 @@
+# The player's own Wi-Fi network (Hotspot mode). Enabled and started by the server
+# (utils/network.py), which writes its settings to /etc/hostapd/halmp.conf.
+# hostapd runs the access point: NetworkManager's built-in hotspot (wpa_supplicant) fails
+# the WPA2 handshake with the Pi 3B's Wi-Fi chip on Trixie. NetworkManager lets go of wlan0
+# while this runs, and takes it back when it stops.
+[Unit]
+Description=HAL Media Player Wi-Fi hotspot
+After=NetworkManager.service
+Wants=halmp-hotspot-dhcp.service
+
+[Service]
+Type=forking
+PIDFile=/run/halmp-hostapd.pid
+# Wi-Fi on (it may have been turned off with the Off mode), then wlan0 out of
+# NetworkManager's hands, on the hotspot address
+ExecStartPre=nmcli radio wifi on
+ExecStartPre=nmcli device set wlan0 managed no
+ExecStartPre=-ip address flush dev wlan0
+ExecStartPre=ip address add 192.168.4.1/24 dev wlan0
+# -B: forks once the access point is up, so a failure to start fails the unit
+ExecStart=hostapd -B -P /run/halmp-hostapd.pid /etc/hostapd/halmp.conf
+ExecStopPost=-ip address flush dev wlan0
+ExecStopPost=-nmcli device set wlan0 managed yes
+
+[Install]
+WantedBy=multi-user.target

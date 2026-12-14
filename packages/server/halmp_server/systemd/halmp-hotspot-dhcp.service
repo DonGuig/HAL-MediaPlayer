@@ -1,0 +1,15 @@
+# Hands out addresses on the hotspot. Started and stopped with halmp-hotspot.service.
+# Local only: no router and no DNS server are announced, and nothing routes between wlan0
+# and eth0, so devices on the hotspot reach the player and nothing else.
+[Unit]
+Description=HAL Media Player Wi-Fi hotspot addresses (DHCP)
+BindsTo=halmp-hotspot.service
+After=halmp-hotspot.service
+
+[Service]
+# --port=0: no DNS server. --conf-file=/dev/null: ignores any system dnsmasq setup.
+ExecStart=dnsmasq --keep-in-foreground --conf-file=/dev/null --port=0 \
+    --interface=wlan0 --bind-interfaces --except-interface=lo \
+    --dhcp-range=192.168.4.10,192.168.4.254,255.255.255.0,1h --dhcp-authoritative \
+    --dhcp-leasefile=/run/halmp-hotspot.leases --log-facility=-
+Restart=on-failure

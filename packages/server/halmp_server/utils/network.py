@@ -5,6 +5,7 @@
 import json
 import re
 import subprocess
+import time
 import uuid as uuidlib
 from ipaddress import IPv4Address, IPv4Interface
 from pathlib import Path
@@ -23,21 +24,26 @@ DEFAULT_HOSTNAME = "raspberrypi"
 FACTORY_WIRED_IP = "192.168.1.2"
 FACTORY_WIRED_NETMASK = "255.255.255.0"
 
-# The player's own Wi-Fi network. The profile always exists: created with the factory
-# settings at server startup when missing, and again by a factory reset.
-HOTSPOT_PROFILE = "halmp-hotspot"
+# The player's own Wi-Fi network, run by hostapd through systemd/halmp-hotspot.service
+# (NetworkManager's built-in hotspot fails the WPA2 handshake with the Pi 3B's chip on
+# Trixie). Its settings file always exists: written with the factory settings at server
+# startup when missing, and again by a factory reset.
+HOTSPOT_UNIT = "halmp-hotspot.service"
+HOSTAPD_CONF = "/etc/hostapd/halmp.conf"
 HOTSPOT_IP = "192.168.4.1"
-HOTSPOT_ADDRESS = f"{HOTSPOT_IP}/24"
 # The SSID gets the end of the Wi-Fi MAC address, so players in one room don't collide
 FACTORY_HOTSPOT_SSID_PREFIX = "HAL-MediaPlayer"
 FACTORY_HOTSPOT_PASSWORD = "halmediaplayer"
 FACTORY_HOTSPOT_BAND = "2.4"
-# Band: nmcli band and channel. Fixed channels: 6 is allowed everywhere, 36 is an indoor
-# 5 GHz channel allowed in Europe and the US.
-HOTSPOT_BANDS = {"2.4": ("bg", "6"), "5": ("a", "36")}
-# Above any profile made by "nmcli device wifi connect" (0), so the hotspot wins at boot
-HOTSPOT_PRIORITY = "200"
-HOTSPOT_START_WAIT_S = "20"
+# Band: hostapd hw_mode and channel. Fixed channels: 6 is allowed everywhere, 36 is an
+# indoor 5 GHz channel allowed in Europe and the US.
+HOTSPOT_BANDS = {"2.4": ("g", "6"), "5": ("a", "36")}
+# Same as setup_network.sh, until the country can be chosen in the web UI
+WIFI_COUNTRY = "FR"
+# NetworkManager owned profile of the first hotspot version, removed when found
+OLD_HOTSPOT_PROFILE = "halmp-hotspot"
+# Time for NetworkManager to take wlan0 back after the hotspot stops
+WIFI_MANAGED_WAIT_S = 10
 
 HOSTNAME_LABEL = re.compile(r"[A-Za-z0-9]([A-Za-z0-9-]{0,61}[A-Za-z0-9])?")
 
@@ -203,6 +209,7 @@ def connect_wifi(ssid, password, hidden, fixed_ipv4=None):
     was_hotspot = _is_hotspot_active()
     _stop_hotspot()
     set_wifi_active(True)
+    _wait_wifi_managed()
     # With a profile already saved for this SSID, nmcli tries to update it and fails with
     # "802-11-wireless-security.key-mgmt: property is missing"
     _delete_wifi_profiles(ssid)
@@ -312,13 +319,11 @@ def _wifi_not_found_message(ssid):
 
 
 def _wifi_profile_uuids():
-    """The networks the player joins, without the hotspot."""
-    hotspot_uuid = _hotspot_uuid()
     lines = _run("nmcli", "-t", "-f", "TYPE,UUID", "connection",
                  "show").splitlines()
     return [
         uuid for connection_type, uuid in (line.split(":") for line in lines)
-        if connection_type == WIFI_CONNECTION_TYPE and uuid != hotspot_uuid
+        if connection_type == WIFI_CONNECTION_TYPE
     ]
 
 
@@ -346,12 +351,10 @@ def get_current_wifi():
     """The SSID of the network the player is connected to, empty when none, and its
     IPv4 settings, those of a DHCP connection without address when there is none."""
     # Asks the active profile rather than the scan list, which may not name a hidden network
-    hotspot_uuid = _hotspot_uuid()
     for line in _run("nmcli", "-t", "-f", "TYPE,STATE,UUID", "connection",
                      "show", "--active").splitlines():
         connection_type, state, uuid = line.split(":")
-        if (connection_type == WIFI_CONNECTION_TYPE and state == "activated"
-                and uuid != hotspot_uuid):
+        if connection_type == WIFI_CONNECTION_TYPE and state == "activated":
             return {
                 "SSID": _get_profile_ssid(uuid),
                 **_get_ipv4_config(("uuid", uuid), WIFI_INTERFACE),
@@ -366,7 +369,7 @@ def get_current_wifi():
 
 
 def forget_known_wifis():
-    """Forget the networks the player joins and turn Wi-Fi off. The hotspot profile is kept."""
+    """Forget the networks the player joins and turn Wi-Fi off. The hotspot settings are kept."""
     set_wifi_off()
     # By UUID: profile names are usually SSIDs, which can hold spaces
     for uuid in _wifi_profile_uuids():
@@ -375,9 +378,9 @@ def forget_known_wifis():
 
 def get_wifi_mode():
     """ "off", "hotspot", or "join" (joining or joined a network, or trying to) """
-    if not is_wifi_active():
-        return "off"
-    return "hotspot" if _is_hotspot_active() else "join"
+    if _is_hotspot_active():
+        return "hotspot"
+    return "join" if is_wifi_active() else "off"
 
 
 def set_wifi_off():
@@ -387,22 +390,18 @@ def set_wifi_off():
 
 # Hotspot
 
-def _hotspot_uuid():
-    """The hotspot profile's UUID, None when it doesn't exist."""
-    try:
-        return _run("nmcli", "-g", "connection.uuid", "connection", "show", "id",
-                    HOTSPOT_PROFILE) or None
-    except subprocess.CalledProcessError:
-        return None
-
-
 def _is_hotspot_active():
-    try:
-        state = _run("nmcli", "-g", "GENERAL.STATE", "connection", "show", "id",
-                     HOTSPOT_PROFILE)
-    except subprocess.CalledProcessError:
-        return False
-    return state in ("activated", "activating")
+    # Exit code 0 only when active: not an error otherwise
+    return subprocess.run(["systemctl", "is-active", "--quiet", HOTSPOT_UNIT]).returncode == 0
+
+
+def _wait_wifi_managed():
+    """Waits for NetworkManager to have wlan0 back after the hotspot stopped."""
+    for _ in range(WIFI_MANAGED_WAIT_S * 2):
+        state = _run("nmcli", "-g", "GENERAL.STATE", "device", "show", WIFI_INTERFACE)
+        if not state.startswith(("10 ", "20 ")):  # unmanaged, unavailable
+            return
+        time.sleep(0.5)
 
 
 def supports_5ghz():
@@ -421,61 +420,87 @@ def _factory_hotspot_ssid():
     return f"{FACTORY_HOTSPOT_SSID_PREFIX}-{mac.strip().replace(':', '')[-4:].upper()}"
 
 
-def _hotspot_settings(ssid, password, band):
-    nm_band, channel = HOTSPOT_BANDS[band]
-    return ("802-11-wireless.ssid", ssid, "802-11-wireless.band", nm_band,
-            "802-11-wireless.channel", channel, "802-11-wireless-security.psk",
-            password)
+def _check_hotspot_password(password):
+    # hostapd takes 8 to 63 printable ASCII characters as a passphrase
+    _require_string(password, "Password")
+    if not 8 <= len(password) <= 63 or any(not 32 <= ord(c) <= 126 for c in password):
+        raise ValueError("Password must be 8 to 63 characters long, without accents or "
+                         "special letters")
 
 
-def _create_hotspot(ssid, password, band):
-    command = (
-        "sudo", "nmcli", "connection", "add", "type", "wifi", "ifname",
-        WIFI_INTERFACE, "con-name", HOTSPOT_PROFILE, "connection.autoconnect", "no",
-        "connection.autoconnect-priority", HOTSPOT_PRIORITY, "802-11-wireless.mode",
-        "ap", *_hotspot_settings(ssid, password, band),
-        # WPA2 with AES only, and no PMF: Broadcom chips are unreliable in AP mode otherwise
-        "802-11-wireless-security.key-mgmt", "wpa-psk",
-        "802-11-wireless-security.proto", "rsn",
-        "802-11-wireless-security.pairwise", "ccmp",
-        "802-11-wireless-security.group", "ccmp",
-        "802-11-wireless-security.pmf", "disable",
-        # NetworkManager hands out addresses (dnsmasq). The player is never a router:
-        # devices on the hotspot reach the player only, not the wired network or internet.
-        "ipv4.method", "shared", "ipv4.addresses", HOTSPOT_ADDRESS,
-        "ipv4.never-default", "yes", "ipv6.method", "disabled")
-    try:
-        _run(*command, "ipv4.forwarding", "no")
-    except subprocess.CalledProcessError as e:
-        # ipv4.forwarding needs NetworkManager 1.52 or later
-        if "forwarding" not in (e.stderr or ""):
-            raise
-        print("NetworkManager has no ipv4.forwarding: the hotspot may route to eth0")
-        _run(*command)
+def hostapd_conf(ssid, password, band):
+    hw_mode, channel = HOTSPOT_BANDS[band]
+    return "\n".join([
+        "# HAL Media Player hotspot, written by the server (utils/network.py).",
+        "# Change it from the web UI.",
+        f"interface={WIFI_INTERFACE}",
+        "driver=nl80211",
+        # Hex: any SSID, whatever characters it holds
+        f"ssid2={ssid.encode().hex()}",
+        f"country_code={WIFI_COUNTRY}",
+        "ieee80211d=1",
+        f"hw_mode={hw_mode}",
+        f"channel={channel}",
+        "ieee80211n=1",
+        "wmm_enabled=1",
+        "auth_algs=1",
+        # WPA2 with AES only
+        "wpa=2",
+        "wpa_key_mgmt=WPA-PSK",
+        "rsn_pairwise=CCMP",
+        f"wpa_passphrase={password}",
+    ]) + "\n"
+
+
+def parse_hostapd_conf(text):
+    values = dict(line.split("=", 1) for line in text.splitlines()
+                  if "=" in line and not line.startswith("#"))
+    return {
+        "SSID": bytes.fromhex(values.get("ssid2", "")).decode("utf-8", "replace"),
+        "password": values.get("wpa_passphrase", ""),
+        "band": "5" if values.get("hw_mode") == "a" else "2.4",
+    }
+
+
+def _hostapd_conf_exists():
+    return Path(HOSTAPD_CONF).exists()
+
+
+def _write_hostapd_conf(ssid, password, band):
+    if not _hostapd_conf_exists():
+        # Created empty first: only root reads it, as it holds the password
+        _run("sudo", "install", "-m", "600", "/dev/null", HOSTAPD_CONF)
+    subprocess.run(["sudo", "tee", HOSTAPD_CONF],
+                   input=hostapd_conf(ssid, password, band),
+                   text=True,
+                   stdout=subprocess.DEVNULL,
+                   stderr=subprocess.PIPE,
+                   check=True)
+
+
+def _write_factory_hotspot():
+    _write_hostapd_conf(_factory_hotspot_ssid(), FACTORY_HOTSPOT_PASSWORD,
+                        FACTORY_HOTSPOT_BAND)
 
 
 def _start_hotspot():
-    set_wifi_active(True)
-    _run("sudo", "nmcli", "connection", "modify", "id", HOTSPOT_PROFILE,
-         "connection.autoconnect", "yes")
+    """Starts the hotspot, or restarts it to apply new settings, and keeps it at boot."""
+    _run("sudo", "systemctl", "enable", HOTSPOT_UNIT)
     try:
-        # Also applies changed settings when it's already running
-        _run("sudo", "nmcli", "--wait", HOTSPOT_START_WAIT_S, "connection", "up",
-             "id", HOTSPOT_PROFILE)
+        # Fails when hostapd can't start the access point
+        _run("sudo", "systemctl", "restart", HOTSPOT_UNIT)
     except subprocess.CalledProcessError as e:
-        if e.returncode == NMCLI_TIMEOUT:
-            raise ValueError("Timed out while starting the hotspot.") from e
-        raise
+        _run("sudo", "systemctl", "disable", HOTSPOT_UNIT)
+        raise ValueError("The hotspot could not start. Check its settings, or the "
+                         "player's log (journalctl -u halmp-hotspot).") from e
 
 
 def _stop_hotspot():
-    if _hotspot_uuid() is None:
-        return
-    # Not started again at boot
-    _run("sudo", "nmcli", "connection", "modify", "id", HOTSPOT_PROFILE,
-         "connection.autoconnect", "no")
-    if _is_hotspot_active():
-        _run("sudo", "nmcli", "connection", "down", "id", HOTSPOT_PROFILE)
+    enabled = subprocess.run(["systemctl", "is-enabled", "--quiet",
+                              HOTSPOT_UNIT]).returncode == 0
+    if enabled or _is_hotspot_active():
+        # Not started again at boot. The unit gives wlan0 back to NetworkManager.
+        _run("sudo", "systemctl", "disable", "--now", HOTSPOT_UNIT)
 
 
 def _restart_hotspot_after_failure():
@@ -485,56 +510,59 @@ def _restart_hotspot_after_failure():
         print(f"Could not restart the hotspot: {e}")
 
 
-def ensure_hotspot_profile():
-    """Creates the hotspot with the factory settings when it doesn't exist, as on a new
-    install. It is started then, unless Wi-Fi is already connected to a network (a player
-    updated from a version without hotspot keeps its connection)."""
-    if _hotspot_uuid() is not None:
+def _remove_old_hotspot_profile():
+    """The first hotspot version used a NetworkManager profile."""
+    try:
+        _run("sudo", "nmcli", "connection", "delete", "id", OLD_HOTSPOT_PROFILE)
+    except subprocess.CalledProcessError:
+        # Not there: the usual case
+        pass
+
+
+def ensure_hotspot():
+    """Writes the factory settings when there are none, as on a new install. The hotspot
+    is started then, unless Wi-Fi is already connected to a network (a player updated from
+    a version without hotspot keeps its connection)."""
+    had_old_profile = subprocess.run(
+        ["nmcli", "-g", "connection.uuid", "connection", "show", "id",
+         OLD_HOTSPOT_PROFILE], capture_output=True).returncode == 0
+    if had_old_profile:
+        _remove_old_hotspot_profile()
+    if _hostapd_conf_exists():
         return
-    _create_hotspot(_factory_hotspot_ssid(), FACTORY_HOTSPOT_PASSWORD,
-                    FACTORY_HOTSPOT_BAND)
-    if not get_current_wifi()["SSID"]:
+    _write_factory_hotspot()
+    if had_old_profile or not get_current_wifi()["SSID"]:
         _start_hotspot()
 
 
 def reset_hotspot():
     """Factory settings, started."""
-    if _hotspot_uuid() is not None:
-        _run("sudo", "nmcli", "connection", "delete", "id", HOTSPOT_PROFILE)
-    _create_hotspot(_factory_hotspot_ssid(), FACTORY_HOTSPOT_PASSWORD,
-                    FACTORY_HOTSPOT_BAND)
+    _write_factory_hotspot()
     _start_hotspot()
 
 
 def get_hotspot():
-    def setting(name):
-        # sudo, and -s, for the password: secrets are only shown to root
-        return _run("sudo", "nmcli", "-s", "--escape", "no", "-g", name,
-                    "connection", "show", "id", HOTSPOT_PROFILE)
-
-    password = setting("802-11-wireless-security.psk")
+    # sudo: the file holds the password, so only root reads it
+    settings = parse_hostapd_conf(_run("sudo", "cat", HOSTAPD_CONF))
     return {
-        "SSID": setting("802-11-wireless.ssid"),
-        "password": password,
-        "band": "5" if setting("802-11-wireless.band") == "a" else "2.4",
+        **settings,
         "supports5GHz": supports_5ghz(),
         "address": HOTSPOT_IP,
-        "isFactoryPassword": password == FACTORY_HOTSPOT_PASSWORD,
+        "isFactoryPassword": settings["password"] == FACTORY_HOTSPOT_PASSWORD,
     }
 
 
 def set_hotspot(ssid, password, band):
     """Saves the hotspot settings and switches Wi-Fi to Hotspot mode."""
-    _check_ssid_and_password(ssid, password)
+    _require_string(ssid, "SSID")
+    if not 1 <= len(ssid.encode()) <= 32:
+        raise ValueError("SSID must be 1 to 32 bytes long")
+    _check_hotspot_password(password)
     if band not in HOTSPOT_BANDS:
         raise ValueError("Band must be 2.4 or 5")
     if band == "5" and not supports_5ghz():
         raise ValueError("This Raspberry Pi's Wi-Fi has no 5 GHz band")
-    if _hotspot_uuid() is None:
-        _create_hotspot(ssid, password, band)
-    else:
-        _run("sudo", "nmcli", "connection", "modify", "id", HOTSPOT_PROFILE,
-             *_hotspot_settings(ssid, password, band))
+    _write_hostapd_conf(ssid, password, band)
     _start_hotspot()
 
 

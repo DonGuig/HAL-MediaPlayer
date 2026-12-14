@@ -37,3 +37,18 @@ nmcli -t -f TYPE,UUID connection show | while IFS=: read -r type uuid; do
         sudo nmcli connection delete uuid "$uuid"
     fi
 done
+
+# Hotspot: hostapd runs the access point (NetworkManager's own hotspot fails the WPA2
+# handshake with the Pi 3B's chip on Trixie), dnsmasq hands out the addresses. The units
+# are installed but not enabled: the server enables halmp-hotspot.service in Hotspot mode,
+# and writes its settings to /etc/hostapd/halmp.conf.
+if ! command -v hostapd >/dev/null; then
+    sudo apt-get install -y hostapd
+fi
+if ! command -v dnsmasq >/dev/null; then
+    sudo apt-get install -y dnsmasq-base
+fi
+# The stock hostapd service would compete for wlan0
+sudo systemctl disable --now hostapd.service 2>/dev/null || true
+sudo install -m 644 "$SYSTEMD_DIR/halmp-hotspot.service" "$SYSTEMD_DIR/halmp-hotspot-dhcp.service" /etc/systemd/system/
+sudo systemctl daemon-reload
