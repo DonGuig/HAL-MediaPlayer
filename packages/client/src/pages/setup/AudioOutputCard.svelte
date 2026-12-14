@@ -34,7 +34,7 @@
 <Card.Root>
   <Card.Header>
     <Card.Title>Audio output</Card.Title>
-    <Card.Description>HiFiBerry also needs its overlay in /boot/firmware/config.txt: use the editor below.</Card.Description>
+    <Card.Description>HiFiBerry also needs its overlay: in /boot/firmware/config.txt, uncomment the line for your board in the HiFiBerry section (editor below), then reboot.</Card.Description>
   </Card.Header>
   <Card.Content>
     <Segmented label="Audio output" {options} value={output} disabled={player.overlayActive} onchange={change} />

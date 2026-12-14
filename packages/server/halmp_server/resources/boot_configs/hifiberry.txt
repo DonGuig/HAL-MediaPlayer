@@ -1,0 +1,43 @@
+# --- HiFiBerry ---
+# To use a HiFiBerry card: uncomment the ONE line for your board, reboot,
+# then select "HiFiBerry" as the audio output in the web UI.
+# Board list: https://www.hifiberry.com/docs/software/configuring-linux-3-18-x/
+# Overlay names are for kernel 6.1.77 and later (Trixie ships 6.12).
+[all]
+# DAC for Raspberry Pi 1, DAC+ Light, DAC Zero, MiniAmp, Beocreate, DAC+ RTC
+#dtoverlay=hifiberry-dac
+# DAC+ Standard, Amp2, Amp4
+#dtoverlay=hifiberry-dacplus-std
+# DAC+ Pro, DAC2 Pro
+#dtoverlay=hifiberry-dacplus-pro
+# DAC2 HD
+#dtoverlay=hifiberry-dacplushd
+# DAC+ ADC
+#dtoverlay=hifiberry-dacplusadc
+# DAC+ ADC Pro, DAC2 ADC Pro
+#dtoverlay=hifiberry-dacplusadcpro
+# DAC+ DSP (HiFiBerry's docs list hifiberry-dac for this board; try it if this one fails)
+#dtoverlay=hifiberry-dacplusdsp
+# Digi+, Digi2 Standard
+#dtoverlay=hifiberry-digi
+# Digi+ Pro, Digi2 Pro
+#dtoverlay=hifiberry-digi-pro
+# Amp+ (not Amp2)
+#dtoverlay=hifiberry-amp
+# Amp3
+#dtoverlay=hifiberry-amp3
+# Amp4 Pro
+#dtoverlay=hifiberry-amp4pro
+# AMP100
+#dtoverlay=hifiberry-amp100
+# DAC8x (Pi 5 only)
+#dtoverlay=hifiberry-dac8x
+# Studio DAC8x
+#dtoverlay=hifiberry-studio-dac8x
+# Studio DAC8x Pro
+#dtoverlay=hifiberry-studio-dac8x-pro
+#
+# If the right overlay is set but the card still doesn't show up,
+# also uncomment this line (stops the firmware reading the card's EEPROM):
+#force_eeprom_read=0
+# --- HiFiBerry: end ---

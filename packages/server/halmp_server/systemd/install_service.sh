@@ -30,6 +30,9 @@ done
 sudo install -m 644 "$SYSTEMD_DIR/99-halmp-usb-mount.rules" /etc/udev/rules.d/
 sudo udevadm control --reload
 
+# Commented HiFiBerry overlay list in config.txt
+"$SYSTEMD_DIR/setup_boot_config.sh"
+
 # Wired profile, Wi-Fi country, cloud-init network config
 "$SYSTEMD_DIR/setup_network.sh"
 

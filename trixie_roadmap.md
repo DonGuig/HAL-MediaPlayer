@@ -48,7 +48,8 @@ The three big breaking changes:
   - Point the doc links (templates and UI) to the KMS video docs instead of `legacy_config_txt`.
 - [x] **Important**: the templates replace the whole `config.txt`. That silently drops the Bookworm/Trixie defaults: `dtoverlay=vc4-kms-v3d`, `auto_initramfs=1`, `arm_64bit=1`, `display_auto_detect`, `camera_auto_detect`, `arm_boost`, and the `[pi5]`/`[cm4]` sections. Without `auto_initramfs`, **overlayfs will not work**. Rebuild the templates from a stock Trixie `config.txt`, or better, edit only the managed lines instead of copying whole files.
   - [x] **Decision: managed block.** The server only rewrites the lines between the `# --- HALMP managed: begin/end ---` markers at the end of `config.txt` (`utils/boot_config.py`); everything else, including HiFiBerry overlays, is left as is. `cmdline.txt` is edited value by value, never replaced, since it holds the per-install `PARTUUID` and cloud-init id.
-- [ ] **HiFiBerry**: after kernel 6.1.77, some overlays were renamed (for example `hifiberry-dacplus-std` / `-pro`). Update the list for kernel 6.12. The commented list of overlays was in the old templates; it now belongs in the image's `config.txt`, **outside** the managed block (see §13).
+- [x] **HiFiBerry**: after kernel 6.1.77, some overlays were renamed (for example `hifiberry-dacplus-std` / `-pro`). The list is updated for kernel 6.12 in `resources/boot_configs/hifiberry.txt`, all commented. `systemd/setup_boot_config.sh` (run by `install_service.sh`) adds it to `config.txt` once, **before** the managed block, so the user uncomments their board. HiFiBerry boards still need their overlay: HiFiBerry's docs don't rely on EEPROM auto-detection.
+  - [ ] Verify on hardware with a HiFiBerry board.
 
 ## 3. HDMI on/off — **done, Pi 4 and Pi 5 to verify**
 
