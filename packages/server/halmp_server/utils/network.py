@@ -10,6 +10,8 @@ import uuid as uuidlib
 from ipaddress import IPv4Address, IPv4Interface
 from pathlib import Path
 
+from .boot_config import CMDLINE_TXT_PATH, is_overlay_active
+
 WIRED_INTERFACE = "eth0"
 # Created by systemd/setup_network.sh
 WIRED_PROFILE = "eth0"
@@ -38,8 +40,13 @@ FACTORY_HOTSPOT_BAND = "2.4"
 # Band: hostapd hw_mode and channel. Fixed channels: 6 is allowed everywhere, 36 is an
 # indoor 5 GHz channel allowed in Europe and the US.
 HOTSPOT_BANDS = {"2.4": ("g", "6"), "5": ("a", "36")}
-# Same as setup_network.sh, until the country can be chosen in the web UI
-WIFI_COUNTRY = "FR"
+# raspi-config keeps the Wi-Fi country in cmdline.txt, where the kernel reads it at boot
+WIFI_COUNTRY_RE = re.compile(r"(?:^|\s)cfg80211\.ieee80211_regdom=([A-Z]{2})(?=\s|$)")
+# Same as setup_network.sh, for the hotspot when cmdline.txt holds no country
+DEFAULT_WIFI_COUNTRY = "FR"
+# Country codes and names, and the kernel's rules for each country
+COUNTRY_CODES_PATH = "/usr/share/zoneinfo/iso3166.tab"
+REGULATORY_DB_PATH = "/lib/firmware/regulatory.db"
 # NetworkManager owned profile of the first hotspot version, removed when found
 OLD_HOTSPOT_PROFILE = "halmp-hotspot"
 # Time for NetworkManager to take wlan0 back after the hotspot stops
@@ -193,13 +200,14 @@ def _check_ssid_and_password(ssid, password):
     _require_string(password, "Password")
     if not 1 <= len(ssid.encode()) <= 32:
         raise ValueError("SSID must be 1 to 32 bytes long")
-    if not 8 <= len(password) <= 64:
-        raise ValueError("Password must be 8 to 64 characters long")
+    if password and not 8 <= len(password) <= 64:
+        raise ValueError("Password must be 8 to 64 characters long, or empty for an open network")
 
 
 def connect_wifi(ssid, password, hidden, fixed_ipv4=None):
-    """Joins a network, leaving Off or Hotspot mode. fixed_ipv4 is None for DHCP, or
-    (ip_address, netmask, gateway), gateway being optional: an empty string means none."""
+    """Joins a network, leaving Off or Hotspot mode. password is empty for an open network.
+    fixed_ipv4 is None for DHCP, or (ip_address, netmask, gateway), gateway being optional:
+    an empty string means none."""
     _check_ssid_and_password(ssid, password)
     if not isinstance(hidden, bool):
         raise ValueError("Hidden must be true or false")
@@ -226,7 +234,7 @@ def connect_wifi(ssid, password, hidden, fixed_ipv4=None):
             _restart_hotspot_after_failure()
         if isinstance(e, ValueError):
             raise
-        message = _wifi_connect_failure_message(e, ssid)
+        message = _wifi_connect_failure_message(e, ssid, password)
         if message:
             raise ValueError(message) from e
         raise
@@ -234,8 +242,8 @@ def connect_wifi(ssid, password, hidden, fixed_ipv4=None):
 
 def _connect_wifi_dhcp(ssid, password, hidden):
     command = ("sudo", "nmcli", "--wait", WIFI_CONNECT_WAIT_S, "device", "wifi",
-               "connect", ssid, "password", password, "hidden",
-               "yes" if hidden else "no")
+               "connect", ssid, *(("password", password) if password else ()),
+               "hidden", "yes" if hidden else "no")
     try:
         _run(*command)
     except subprocess.CalledProcessError as e:
@@ -251,7 +259,7 @@ def _connect_wifi_fixed(ssid, password, hidden, addresses, gateway):
     # DHCP server before the address could be changed: the profile is made here.
     if hidden:
         # Not in the scan list, so there's nothing to tell WPA3 from WPA2
-        key_mgmt = "wpa-psk"
+        key_mgmt = "wpa-psk" if password else None
     else:
         security = _get_wifi_security(ssid)
         if security is None:
@@ -259,24 +267,32 @@ def _connect_wifi_fixed(ssid, password, hidden, addresses, gateway):
             security = _get_wifi_security(ssid)
         if security is None:
             raise ValueError(_wifi_not_found_message(ssid))
-        # Like "device wifi connect": WPA2 when the network takes it, even alongside
-        # WPA3, as some Wi-Fi chips don't do WPA3
-        key_mgmt = "sae" if "WPA3" in security and not re.search(
-            r"WPA[12]", security) else "wpa-psk"
+        if security in ("", "--"):
+            # Open. A password given anyway isn't used, like with "device wifi connect"
+            key_mgmt = None
+        elif not password:
+            raise ValueError(_wifi_password_needed_message(ssid))
+        else:
+            # Like "device wifi connect": WPA2 when the network takes it, even alongside
+            # WPA3, as some Wi-Fi chips don't do WPA3
+            key_mgmt = "sae" if "WPA3" in security and not re.search(
+                r"WPA[12]", security) else "wpa-psk"
+    security_settings = () if key_mgmt is None else (
+        "802-11-wireless-security.key-mgmt", key_mgmt,
+        "802-11-wireless-security.psk", password)
     uuid = str(uuidlib.uuid4())
     _run("sudo", "nmcli", "connection", "add", "type", "wifi", "con-name", ssid,
          "connection.uuid", uuid, "ifname", WIFI_INTERFACE, "ssid", ssid,
          "802-11-wireless.hidden", "yes" if hidden else "no",
-         "802-11-wireless-security.key-mgmt", key_mgmt,
-         "802-11-wireless-security.psk", password, "ipv4.method", "manual",
+         *security_settings, "ipv4.method", "manual",
          "ipv4.addresses", addresses, "ipv4.gateway", gateway)
     _run("sudo", "nmcli", "--wait", WIFI_CONNECT_WAIT_S, "connection", "up",
          "uuid", uuid)
 
 
 def _get_wifi_security(ssid):
-    """The security of a network in the latest scan, like "WPA2 WPA3", or None if it
-    isn't there."""
+    """The security of a network in the latest scan, like "WPA2 WPA3", empty when it is
+    open, or None if it isn't there."""
     # No escaping: SECURITY is the last field, so an SSID holding a ":" still splits
     # right from the end
     for line in _run("nmcli", "--escape", "no", "-t", "-f", "SSID,SECURITY",
@@ -297,7 +313,7 @@ def _rescan_wifi():
         print(f"Wi-Fi rescan failed: {e.stderr}")
 
 
-def _wifi_connect_failure_message(error, ssid):
+def _wifi_connect_failure_message(error, ssid, password):
     """A clear message for the usual failures, or None to keep nmcli's own."""
     if error.returncode == NMCLI_TIMEOUT:
         return f"Timed out while connecting to {ssid}."
@@ -307,6 +323,8 @@ def _wifi_connect_failure_message(error, ssid):
     # refuses the one given, and nmcli can't ask, as it isn't run interactively.
     stderr = error.stderr or ""
     if "Secrets were required" in stderr:
+        if not password:
+            return _wifi_password_needed_message(ssid)
         return f"Could not connect to {ssid}: the network refused the password."
     # From "connection up", for a hidden network with a fixed IP
     if "network could not be found" in stderr:
@@ -316,6 +334,10 @@ def _wifi_connect_failure_message(error, ssid):
 
 def _wifi_not_found_message(ssid):
     return f"Wi-Fi network {ssid} not found. Check its name and that it is in range."
+
+
+def _wifi_password_needed_message(ssid):
+    return f"{ssid} isn't an open network: it needs a password."
 
 
 def _wifi_profile_uuids():
@@ -388,6 +410,76 @@ def set_wifi_off():
     set_wifi_active(False)
 
 
+# Wi-Fi country
+
+def get_wifi_country():
+    """The two-letter country code set in cmdline.txt, empty when there is none."""
+    match = WIFI_COUNTRY_RE.search(Path(CMDLINE_TXT_PATH).read_text())
+    return match.group(1) if match else ""
+
+
+def _regulatory_db_countries(db):
+    """The country codes in the kernel's binary regulatory.db: an 8 byte header, then 4
+    bytes per country (its code and where its rules are), up to a null entry."""
+    countries = set()
+    if db[:4] != b"RGDB":
+        raise ValueError("Unknown regulatory.db format")
+    for i in range(8, len(db) - 3, 4):
+        if db[i:i + 4] == bytes(4):
+            break
+        countries.add(db[i:i + 2].decode("ascii", "replace"))
+    return countries
+
+
+def get_wifi_countries():
+    """The country codes that can be chosen: those raspi-config takes, and the kernel knows."""
+    codes = [line.split("\t")[0] for line in Path(COUNTRY_CODES_PATH).read_text().splitlines()
+             if line and not line.startswith("#")]
+    try:
+        known = _regulatory_db_countries(Path(REGULATORY_DB_PATH).read_bytes())
+    except (OSError, ValueError) as e:
+        print(f"Could not read the Wi-Fi countries: {e}")
+        return codes
+    return [code for code in codes if code in known]
+
+
+def set_wifi_country(country):
+    """Applied right away, which restarts the hotspot when it runs."""
+    _require_string(country, "Country")
+    if country not in get_wifi_countries():
+        raise ValueError(f"Unknown Wi-Fi country {country}")
+    if is_overlay_active():
+        # /boot stays writable then: see boot_config.py
+        raise RuntimeError("Changes disabled while Overlay FS active")
+    previous = get_wifi_country()
+    mode = get_wifi_mode()
+    _apply_wifi_country(country, mode)
+    if mode != "hotspot":
+        return
+    try:
+        _start_hotspot()
+    except ValueError as e:
+        # The 5 GHz channel isn't allowed everywhere
+        _apply_wifi_country(previous or DEFAULT_WIFI_COUNTRY, mode)
+        _restart_hotspot_after_failure()
+        raise ValueError("The hotspot could not start with this country's rules, so the country "
+                         "was not changed. If the hotspot uses 5 GHz, switch it to 2.4 GHz "
+                         "first.") from e
+
+
+def _apply_wifi_country(country, mode):
+    try:
+        _run("sudo", "raspi-config", "nonint", "do_wifi_country", country)
+    finally:
+        # raspi-config turns Wi-Fi on
+        if mode == "off":
+            set_wifi_active(False)
+    if _hostapd_conf_exists():
+        # The hotspot's settings hold the country too
+        settings = _read_hostapd_conf()
+        _write_hostapd_conf(settings["SSID"], settings["password"], settings["band"])
+
+
 # Hotspot
 
 def _is_hotspot_active():
@@ -428,7 +520,7 @@ def _check_hotspot_password(password):
                          "special letters")
 
 
-def hostapd_conf(ssid, password, band):
+def hostapd_conf(ssid, password, band, country):
     hw_mode, channel = HOTSPOT_BANDS[band]
     return "\n".join([
         "# HAL Media Player hotspot, written by the server (utils/network.py).",
@@ -437,7 +529,7 @@ def hostapd_conf(ssid, password, band):
         "driver=nl80211",
         # Hex: any SSID, whatever characters it holds
         f"ssid2={ssid.encode().hex()}",
-        f"country_code={WIFI_COUNTRY}",
+        f"country_code={country}",
         "ieee80211d=1",
         f"hw_mode={hw_mode}",
         f"channel={channel}",
@@ -471,11 +563,17 @@ def _write_hostapd_conf(ssid, password, band):
         # Created empty first: only root reads it, as it holds the password
         _run("sudo", "install", "-m", "600", "/dev/null", HOSTAPD_CONF)
     subprocess.run(["sudo", "tee", HOSTAPD_CONF],
-                   input=hostapd_conf(ssid, password, band),
+                   input=hostapd_conf(ssid, password, band,
+                                      get_wifi_country() or DEFAULT_WIFI_COUNTRY),
                    text=True,
                    stdout=subprocess.DEVNULL,
                    stderr=subprocess.PIPE,
                    check=True)
+
+
+def _read_hostapd_conf():
+    # sudo: the file holds the password, so only root reads it
+    return parse_hostapd_conf(_run("sudo", "cat", HOSTAPD_CONF))
 
 
 def _write_factory_hotspot():
@@ -542,8 +640,7 @@ def reset_hotspot():
 
 
 def get_hotspot():
-    # sudo: the file holds the password, so only root reads it
-    settings = parse_hostapd_conf(_run("sudo", "cat", HOSTAPD_CONF))
+    settings = _read_hostapd_conf()
     return {
         **settings,
         "supports5GHz": supports_5ghz(),

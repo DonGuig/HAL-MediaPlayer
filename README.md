@@ -58,7 +58,7 @@ The processing itself is tested without VLC or a Pi: `python3 packages/tests/tes
 `install_service.sh` runs `setup_network.sh`, which:
 
 - stops cloud-init from managing the network, so Wi-Fi settings entered in Raspberry Pi Imager won't apply,
-- sets the Wi-Fi country to `FR`,
+- sets the Wi-Fi country to `FR` if none is set yet (it can be changed in the web UI),
 - creates the single wired profile `eth0` on the fixed IP `192.168.1.2` (netmask `255.255.255.0`), the same as a factory reset, and deletes the other wired profiles. If DHCP is selected in the web UI, the player takes a link-local (169.254.x.x) address when no other address is set.
 
 Reboot afterwards : `sudo reboot`

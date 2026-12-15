@@ -5,6 +5,7 @@ Cmnd_Alias HALMP_NETWORK = /usr/bin/nmcli
 Cmnd_Alias HALMP_POWER = /usr/sbin/reboot "", /usr/sbin/shutdown now
 Cmnd_Alias HALMP_RASPI_CONFIG = \
     /usr/bin/raspi-config nonint do_hostname *, \
+    /usr/bin/raspi-config nonint do_wifi_country [A-Z][A-Z], \
     /usr/bin/raspi-config nonint do_expand_rootfs, \
     /usr/bin/raspi-config nonint get_overlay_now, \
     /usr/bin/raspi-config nonint enable_overlayfs, \

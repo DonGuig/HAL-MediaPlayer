@@ -1,4 +1,5 @@
 <script lang="ts">
+  import type { Snippet } from "svelte";
   import * as Alert from "$lib/components/ui/alert";
   import * as Dialog from "$lib/components/ui/dialog";
   import { Button } from "$lib/components/ui/button";
@@ -25,6 +26,7 @@
     hotspot,
     running,
     pageThroughWifi,
+    settingsButton,
     onchanged,
   }: {
     // The saved settings, null until known
@@ -33,6 +35,7 @@
     running: boolean;
     // This page reaches the player through Wi-Fi, which starting the hotspot changes
     pageThroughWifi: boolean;
+    settingsButton: Snippet;
     onchanged: () => void;
   } = $props();
 
@@ -174,9 +177,12 @@
   </div>
 
   <div class="flex flex-wrap items-center justify-between gap-3">
-    <Button type="button" variant="outline" disabled={!hotspot} onclick={() => (showingQr = true)}>
-      <QrCodeIcon />Show QR code
-    </Button>
+    <div class="flex items-center gap-2">
+      {@render settingsButton()}
+      <Button type="button" variant="outline" disabled={!hotspot} onclick={() => (showingQr = true)}>
+        <QrCodeIcon />Show QR code
+      </Button>
+    </div>
     <Button type="submit" disabled={!canStart}>
       {#if starting}<LoaderIcon class="animate-spin" />{/if}{running ? "Save and restart hotspot" : "Start hotspot"}
     </Button>

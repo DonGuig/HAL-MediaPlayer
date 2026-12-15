@@ -5,6 +5,7 @@
   import ConfirmDialog from "$lib/components/ConfirmDialog.svelte";
   import Segmented from "$lib/components/Segmented.svelte";
   import StatusDot from "$lib/components/StatusDot.svelte";
+  import SettingsIcon from "@lucide/svelte/icons/settings";
   import RefreshCwIcon from "@lucide/svelte/icons/refresh-cw";
   import LoaderIcon from "@lucide/svelte/icons/loader-circle";
   import { toast } from "svelte-sonner";
@@ -12,6 +13,7 @@
   import { api, errorMessage, isConnectionError } from "$lib/api";
   import WifiJoinForm from "./WifiJoinForm.svelte";
   import HotspotForm from "./HotspotForm.svelte";
+  import WifiSettings from "./WifiSettings.svelte";
   import { pageHost, WIFI_SETTLE_MS, type CurrentWifi, type Hotspot, type WifiMode } from "./wifi";
 
   // What Wi-Fi does now, null until known
@@ -24,6 +26,7 @@
   let viewLoaded = false;
   let turningOff = $state(false);
   let confirmingOff = $state(false);
+  let settingsOpen = $state(false);
 
   const pageThroughHotspot = $derived(mode === "hotspot" && hotspot !== null && pageHost() === hotspot.address);
   const pageThroughJoinedWifi = $derived(mode === "join" && !!current?.ipAddress && pageHost() === current.ipAddress);
@@ -111,7 +114,8 @@
         <p class="text-sm text-muted-foreground">
           {mode === "off" ? "Wi-Fi is off." : "Turns Wi-Fi off."} The player is then reachable only through its wired connection.
         </p>
-        <div class="flex justify-end">
+        <div class="flex items-center justify-between gap-3">
+          {@render settingsButton()}
           <Button
             variant="outline"
             disabled={player.overlayActive || turningOff || mode === "off"}
@@ -121,13 +125,30 @@
           </Button>
         </div>
       {:else if view === "join"}
-        <WifiJoinForm {current} {pageThroughHotspot} onchanged={changed} />
+        <WifiJoinForm {current} {pageThroughHotspot} {settingsButton} onchanged={changed} />
       {:else}
-        <HotspotForm {hotspot} running={mode === "hotspot"} {pageThroughWifi} onchanged={changed} />
+        <HotspotForm {hotspot} running={mode === "hotspot"} {pageThroughWifi} {settingsButton} onchanged={changed} />
       {/if}
     </div>
   </Card.Content>
 </Card.Root>
+
+<!-- In the same place in every panel: at the left of its action button -->
+{#snippet settingsButton()}
+  <Button
+    type="button"
+    variant="outline"
+    size="icon"
+    aria-label="Wi-Fi settings"
+    title="Wi-Fi settings"
+    disabled={player.overlayActive}
+    onclick={() => (settingsOpen = true)}
+  >
+    <SettingsIcon />
+  </Button>
+{/snippet}
+
+<WifiSettings bind:open={settingsOpen} {pageThroughHotspot} onchanged={changed} />
 
 <ConfirmDialog
   bind:open={confirmingOff}

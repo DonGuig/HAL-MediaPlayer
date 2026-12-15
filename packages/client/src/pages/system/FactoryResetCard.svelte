@@ -22,7 +22,7 @@
 <ConfirmDialog
   bind:open={confirming}
   title="Factory reset the player?"
-  description="The media file and known Wi-Fi networks are deleted, the hostname goes back to raspberrypi, wired Ethernet to the fixed IP 192.168.1.2, and audio and video settings to their defaults. The player then reboots."
+  description="The media file and known Wi-Fi networks are deleted, the hostname goes back to raspberrypi, wired Ethernet to the fixed IP 192.168.1.2, and audio and video settings to their defaults. The Wi-Fi country is kept. The player then reboots."
   confirmLabel="Factory reset"
   destructive
   onconfirm={() => player.factoryReset()}

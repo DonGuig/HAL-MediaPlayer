@@ -1,10 +1,11 @@
 #!/usr/bin/env bash
 # Network setup for the player, run by install_service.sh. Safe to re-run: settings
-# chosen in the web UI (DHCP or fixed IP) and Wi-Fi profiles are kept.
+# chosen in the web UI (DHCP or fixed IP, Wi-Fi country) and Wi-Fi profiles are kept.
 set -euo pipefail
 
 SYSTEMD_DIR="$(cd "$(dirname "$0")" && pwd)"
-WIFI_COUNTRY=FR
+# Until another one is chosen in the web UI
+DEFAULT_WIFI_COUNTRY=FR
 
 # NetworkManager owns the network, not cloud-init/netplan
 if [ -d /etc/cloud/cloud.cfg.d ]; then
@@ -12,7 +13,9 @@ if [ -d /etc/cloud/cloud.cfg.d ]; then
 fi
 
 # Wi-Fi stays rfkill-blocked until a country is set
-sudo raspi-config nonint do_wifi_country "$WIFI_COUNTRY"
+if ! grep -q "cfg80211.ieee80211_regdom=" /boot/firmware/cmdline.txt; then
+    sudo raspi-config nonint do_wifi_country "$DEFAULT_WIFI_COUNTRY"
+fi
 
 # The single wired profile expected by the server (utils/network.py). A new profile starts
 # on the factory fixed IP, the same as a factory reset (FACTORY_WIRED_IP in utils/network.py).

@@ -572,6 +572,24 @@ def set_wifi_off():
         return network_error_response(e)
 
 
+@http_api.get('/api/getWifiCountry')
+def get_wifi_country():
+    try:
+        # country: two-letter code, empty when none is set; countries: the codes that can be set
+        return {"country": network.get_wifi_country(), "countries": network.get_wifi_countries()}
+    except Exception as e:
+        return network_error_response(e)
+
+
+@http_api.post('/api/setWifiCountry')
+def set_wifi_country():
+    try:
+        network.set_wifi_country(request.json["country"])
+        return Response(status=200)
+    except Exception as e:
+        return network_error_response(e)
+
+
 @http_api.get('/api/getHotspot')
 def get_hotspot():
     try:

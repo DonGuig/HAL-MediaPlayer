@@ -1,4 +1,5 @@
 <script lang="ts">
+  import type { Snippet } from "svelte";
   import { Button } from "$lib/components/ui/button";
   import { Input } from "$lib/components/ui/input";
   import { Label } from "$lib/components/ui/label";
@@ -11,7 +12,7 @@
   import EyeOffIcon from "@lucide/svelte/icons/eye-off";
   import { toast } from "svelte-sonner";
   import { player } from "$lib/player.svelte";
-  import { api, isConnectionError, send } from "$lib/api";
+  import { api, isConnectionError } from "$lib/api";
   import { isIpv4 } from "$lib/format";
   import type { AddressMode, CurrentWifi } from "./wifi";
 
@@ -21,12 +22,14 @@
   let {
     current,
     pageThroughHotspot,
+    settingsButton,
     onchanged,
   }: {
     // The network the player is on, null until known
     current: CurrentWifi | null;
     // This page reaches the player through its hotspot, which joining a network stops
     pageThroughHotspot: boolean;
+    settingsButton: Snippet;
     onchanged: () => void;
   } = $props();
 
@@ -42,13 +45,13 @@
   let showPassword = $state(false);
   let connecting = $state(false);
   let confirmingConnect = $state(false);
-  let confirmingForget = $state(false);
   let touched = $state({ ssid: false, password: false });
 
   const ssidInvalid = $derived(ssid.length < 1 || ssid.length > 32);
-  const passwordInvalid = $derived(password.length < 8 || password.length > 64);
+  // Empty for an open network
+  const passwordInvalid = $derived(password.length > 0 && (password.length < 8 || password.length > 64));
   const ssidError = $derived(touched.ssid && ssidInvalid ? "Between 1 and 32 characters" : "");
-  const passwordError = $derived(touched.password && passwordInvalid ? "Between 8 and 64 characters" : "");
+  const passwordError = $derived(touched.password && passwordInvalid ? "Between 8 and 64 characters, or empty for an open network" : "");
   const formDisabled = $derived(player.overlayActive);
   const fixed = $derived(mode === "Fixed IP");
   const ipError = $derived(fixed && !isIpv4(ipAddress) ? "Incorrect address format" : "");
@@ -99,10 +102,6 @@
     connecting = false;
     onchanged();
   }
-
-  async function forget() {
-    if (await send("/forgetKnownWifis")) onchanged();
-  }
 </script>
 
 <form class="space-y-4" onsubmit={submit}>
@@ -126,6 +125,7 @@
           disabled={formDisabled}
           aria-invalid={!!passwordError}
           autocomplete="new-password"
+          placeholder="Empty if open"
           class="pr-8"
           onblur={() => (touched.password = true)}
         />
@@ -139,6 +139,10 @@
         </button>
       </div>
     </Field>
+  </div>
+  <div class="flex items-center gap-2">
+    <Checkbox id="wifi-hidden" bind:checked={hidden} disabled={formDisabled} />
+    <Label for="wifi-hidden">Hidden network</Label>
   </div>
   <Segmented
     label="Address mode"
@@ -162,18 +166,12 @@
     </Field>
   </div>
   <div class="flex flex-wrap items-center justify-between gap-3">
-    <div class="flex items-center gap-2">
-      <Checkbox id="wifi-hidden" bind:checked={hidden} disabled={formDisabled} />
-      <Label for="wifi-hidden">Hidden network</Label>
-    </div>
+    {@render settingsButton()}
     <Button type="submit" disabled={formDisabled || connecting || ssidInvalid || passwordInvalid || !!ipError || !!netmaskError || !!gatewayError}>
       {#if connecting}<LoaderIcon class="animate-spin" />{/if}Connect
     </Button>
   </div>
 </form>
-<Button variant="outline" size="sm" disabled={player.overlayActive} onclick={() => (confirmingForget = true)}>
-  Forget known networks
-</Button>
 
 <ConfirmDialog
   bind:open={confirmingConnect}
@@ -181,13 +179,4 @@
   description="This page reaches the player through its hotspot and will lose it. Once the player has joined {ssid}, open it at its address on that network, or at its hostname followed by .local."
   confirmLabel="Join {ssid}"
   onconfirm={connect}
-/>
-
-<ConfirmDialog
-  bind:open={confirmingForget}
-  title="Forget all known Wi-Fi networks?"
-  description="Wi-Fi will be turned off. The hotspot settings are kept."
-  confirmLabel="Forget"
-  destructive
-  onconfirm={forget}
 />
