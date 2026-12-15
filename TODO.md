@@ -2,7 +2,7 @@
 
 - [x] Add IP settings for Wi-Fi
 - [x] Add Wi-Fi hotspot
-- [ ] Add audio equalization
+- [x] Add audio equalization
 - [x] Add gateway to IP settings
 - [ ] Add dropdown list for HiFiBerry devices
 - [ ] Add dropdown list to select video output resolution and refresh rate

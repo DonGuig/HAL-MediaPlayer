@@ -71,9 +71,10 @@ The three big breaking changes:
 **Equalizer**
 - **Decision: our own VLC filter** (`vlc_plugin/`), with bell, high pass and low pass bands. VLC's `equalizer` has 10 fixed bands, and its `param_eq` can't be changed during playback. CamillaDSP would add a daemon, an ALSA loopback and latency, for crossovers and FIR filters that aren't needed.
 - libVLC ignores `--audio-filter`: a media player can only add the filter named `equalizer`, with `set_equalizer()`. So ours takes that name, with a higher score than VLC's.
-- [ ] Verify on hardware: each band type on jack, HDMI, USB and HiFiBerry; settings kept after stop/play, an output change, HDMI off/on and a reboot, and cleared by a factory reset; `/eq_on` and `/eq_off` over OSC.
-- [ ] Verify CPU load and lip sync on a Pi 3 with 10 bands and a 1080p file.
-- [ ] Changes are heard about 1.2 s late (measured on a Mac), because VLC reads files 1 s ahead. `--file-caching=100` brings it down to 0.25–0.45 s: check on a Pi 3 that playback and looping stay smooth before using it.
+- [x] Verified on a Pi 3: the audio outputs, lip sync, settings kept after a reboot and HDMI off/on, `/eq_on` and `/eq_off` over OSC.
+- [x] CPU load on a Pi 3: 61.5% of one core with the EQ on, 61.0% with it off (30 s averages of the server process).
+- [ ] Verify that a factory reset clears the EQ.
+- **Decision: keep VLC's default file cache.** Changes are heard about 1.2 s late (measured on a Mac), because VLC reads files 1 s ahead. On a Pi 3 this is reactive enough. `--file-caching=100` would bring it down to 0.25–0.45 s, with less margin against stutters.
 
 ## 5. Networking (wired and Wi-Fi) — **small to medium**
 
