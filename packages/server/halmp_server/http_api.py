@@ -699,9 +699,11 @@ def disable_overlay():
 @http_api.get('/api/handbrakepreset')
 def get_handbrake_preset():
     try:
-        return send_file(resourcesPath / "handbrake_preset" / "HAL_Media_Player_H264_1080p.json", as_attachment=True,)
-        # return Response(str(e), status=500)
-
+        # Whatever its name: the folder holds one preset. The last by name if there are several
+        presets = sorted((resourcesPath / "handbrake_preset").glob("*.json"))
+        if not presets:
+            return Response("No HandBrake preset on the player", status=404)
+        return send_file(presets[-1], as_attachment=True)
     except Exception as e:
         return Response(str(e), status=500)
 

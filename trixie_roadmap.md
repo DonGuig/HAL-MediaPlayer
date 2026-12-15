@@ -33,7 +33,7 @@ The three big breaking changes:
 
 - [x] Bullseye VLC on the Pi used MMAL for decode and display. MMAL is gone. VLC now outputs straight to DRM/KMS on the console (probably `--vout=drm` or similar), with hardware decode through V4L2. The service user must be in the `video`/`render` groups.
 - [x] Test on hardware early: frame pacing, the black-image-while-stopped trick, looping, and whether VLC keeps DRM master across media changes.
-- [ ] **Pi 5 has no H.264 hardware decoder** (HEVC only). `HAL_Media_Player_H264_1080p.json` falls back to software decode on a Pi 5: probably OK at 1080p, not at 4K. Consider adding an HEVC preset.
+- [ ] **Pi 5 has no H.264 hardware decoder** (HEVC only). A file made with our H.264 HandBrake preset falls back to software decode on a Pi 5: probably OK at 1080p, not at 4K. Consider adding an HEVC preset.
 - [x] `vlc_handler.py:32` uses `-A alsa`. That's fine on Lite (no PipeWire by default). Don't base the image on Desktop.
 
 ## 2. Video output setup / `config.txt` templates — **large**
