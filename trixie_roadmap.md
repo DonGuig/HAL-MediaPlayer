@@ -112,7 +112,7 @@ The three big breaking changes:
 - [x] `systemd/halmp-hotspot.service` turns Wi-Fi on, has NetworkManager release wlan0, puts it on `192.168.4.1/24` and runs hostapd (`/etc/hostapd/halmp.conf`, root only: WPA2-AES, the Wi-Fi country, 2.4 GHz channel 6 or 5 GHz channel 36). `halmp-hotspot-dhcp.service` runs dnsmasq for `192.168.4.10–254`, with no router and no DNS announced. Nothing routes between wlan0 and eth0, so it is local only by construction. Stopping the unit gives wlan0 back to NetworkManager. The mode is the unit's enabled state, so it survives a reboot.
 - [x] Factory settings: SSID `HAL-MediaPlayer-XXXX` (end of the wlan0 MAC), password `halmediaplayer`, 2.4 GHz. The server writes them at startup when `/etc/hostapd/halmp.conf` is missing, and starts the hotspot unless Wi-Fi is already connected to a network (an updated player keeps its connection). Factory reset writes them again, started. The NetworkManager profile of the first version is deleted when found.
 - [x] Web UI: mode selector; the hotspot panel has SSID, password, band, the player's address, a factory password warning and a QR code to join. Switching away from the Wi-Fi the page uses asks first, and shows where to find the player afterwards.
-- [x] `setup_network.sh` installs `hostapd` (and `dnsmasq-base` if missing; it is on Trixie Lite), disables the stock `hostapd.service` and installs the two units. Add both packages to the package list (§13).
+- [x] `setup_network.sh` installs `hostapd` (and `dnsmasq-base` if missing; it is on Trixie Lite), disables the stock `hostapd.service` and installs the two units. Both are in the README's package list: the script sets the wired fixed IP, without internet, before it gets to installing them.
 - [ ] Verify on hardware. Pi 3B done except where noted; **Pi 4 and Pi 5 still to do**, including 5 GHz:
   - [x] Pi 3B: after updating from the NetworkManager version, the hotspot comes up with the factory settings, and Android and macOS join it. iOS still to try.
   - [ ] Change SSID, password and band from the UI; the QR code joins; no 5 GHz option on a Pi 3B.
@@ -146,10 +146,10 @@ The three big breaking changes:
 
 - [x] **PEP 668**: system-wide `pip install` is refused, so the README's `pip install eventlet` / `dnspython` steps are dead. `pyproject.toml` + `uv.lock` + `.python-version` 3.13 already exist, and **Trixie ships Python 3.13**. Run both servers from venvs with `ExecStart=/home/<user>/…/.venv/bin/python -m …`. The bare `python` command doesn't exist without `python-is-python3`.
 - [ ] Give the OSC server a `pyproject.toml`. It already runs from a venv, created from `requirements.txt` by `install_service.sh`.
-- [ ] System packages still needed: `vlc` / `libvlc`, `libmagic1t64` (the Trixie name of `libmagic1`), `rsync`. `install_service.sh` installs those of the equalizer (`gcc`, `libc6-dev`, `make`, `pkg-config`, `libvlccore-dev`). To list in the README (§13).
+- [x] System packages still needed: `vlc` / `libvlc`, `libmagic1t64` (the Trixie name of `libmagic1`), `rsync`. `install_service.sh` installs those of the equalizer (`gcc`, `libc6-dev`, `make`, `pkg-config`, `libvlccore-dev`). Listed in the README (§13).
 - [x] **No default `pi` user.** `/home/pi` is hard-coded in both units, in `shutil.disk_usage("/home/pi")` (`getAvailableSpace`, `getFSSize`). Either create `pi` when building the image, or make paths relative to the app or `Path.home()`. → Keep `pi`, created in the image, so the hard-coded paths stay.
 - [x] Add an explicit `/etc/sudoers.d/halmp` for `nmcli`, `raspi-config`, `reboot`, `shutdown` and `cp`, instead of relying on the default user's NOPASSWD entry.
-- [x] **authbind** still works, but `AmbientCapabilities=CAP_NET_BIND_SERVICE` in the unit is cleaner and removes a dependency. The unit uses `AmbientCapabilities`. The README still has the old authbind section (see §13).
+- [x] **authbind** still works, but `AmbientCapabilities=CAP_NET_BIND_SERVICE` in the unit is cleaner and removes a dependency. The unit uses `AmbientCapabilities`. The README's authbind section is gone.
 - [x] Unit file bugs, independent of the port:
   - `halmp.service` uses `WantedBy=graphical.target`, but Lite boots to `multi-user.target`.
   - The OSC unit runs `python -m halmp-OSCserver`, but the package is `halmp_OSCserver`.
@@ -203,4 +203,7 @@ The three big breaking changes:
 
 ## 13. README / image build
 
-- [ ] Rewrite the "Install RPi" section for Trixie Lite: apt packages, uv/venv, NetworkManager profiles, USB mount replacement, sudoers, systemd units, cloud-init settings. Remove the old `pip install` and authbind sections.
+- [x] "Install RPi" section rewritten for Trixie Lite: packages, uv, web UI build, install script and what it sets up. The `pip install` and authbind sections are gone.
+- [x] Release checklist written ("Before releasing an image"): credentials, Wi-Fi, per-player settings, checks. It covers the "Release image" points of §5, §6 and §9.
+- [ ] Go through it on the release card.
+- [ ] Follow it from start to finish on a freshly flashed card, over Wi-Fi. Check that the player is still on that Wi-Fi network after the reboot.

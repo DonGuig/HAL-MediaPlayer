@@ -20,7 +20,7 @@
                 "start"
             ],
             "runtimeExecutable": "npm",
-            "runtimeVersion": "24.18.0",
+            "runtimeVersion": "26.13.1",
             "cwd": "${workspaceFolder}/packages/client",
             "skipFiles": [
                 "<node_internals>/**"
@@ -63,7 +63,7 @@
                 "build"
             ],
             "runtimeExecutable": "npm",
-            "runtimeVersion": "24.18.0",
+            "runtimeVersion": "26.13.1",
             "cwd": "${workspaceFolder}/packages/client",
             "skipFiles": [
                 "<node_internals>/**"
