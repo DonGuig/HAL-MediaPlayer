@@ -260,6 +260,8 @@ class VLC_Handler():
                 self.pause()
                 self.media_list_player.play()
             __main__.cfg_handler.change_config("audio_output", type)
+        elif type == "Hifiberry":
+            raise Exception("No HiFiBerry card found. Choose your board, then reboot.")
         else :
             raise Exception("Could not find audio device")
 

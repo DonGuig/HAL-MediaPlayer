@@ -6,6 +6,8 @@ export const socket = io(SERVER_URL);
 
 type PlayerStatus = { stopped: boolean; paused: boolean; time: number; length: number };
 export type TransportCommand = "play" | "pause" | "restart" | "stop";
+// configured is null when config.txt can't be read. board is null when there is none, or an overlay set by hand
+type HifiberrySetting = { configured: boolean | null; board: string | null };
 export type OfflineNotice = { title: string; detail?: string; waiting: boolean };
 
 // Shared player state: any component can import `player`, read its fields and call its methods.
@@ -30,8 +32,8 @@ class Player {
   // Full board name with its RAM. Null when not running on a Pi
   piName = $state<string | null>(null);
   rebootPrompt = $state<string | null>(null);
-  // Whether config.txt loads a HiFiBerry overlay. Null until known, or when config.txt can't be read
-  hifiberryOverlay = $state<boolean | null>(null);
+  // The HiFiBerry overlay in config.txt. Null until known
+  hifiberry = $state<HifiberrySetting | null>(null);
 
   #wentDown = false;
 
@@ -65,9 +67,8 @@ class Player {
     this.piName = res.name;
   }
 
-  async refreshHifiberryOverlay() {
-    const res = await api.get<{ configured: boolean | null }>("/getHifiberryOverlay", { silent: true });
-    this.hifiberryOverlay = res.configured;
+  async refreshHifiberry() {
+    this.hifiberry = await api.get<HifiberrySetting>("/getHifiberryBoard", { silent: true });
   }
 
   refreshAll() {

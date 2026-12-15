@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Adds the commented HiFiBerry overlay list to config.txt, so users only uncomment their board.
+# Adds the commented HiFiBerry overlay list to config.txt. The server uncomments the board chosen in the web UI.
 # It goes before the HALMP managed block, which the server rewrites. Run once is enough:
 # a config.txt that already has the list is left as is, keeping the user's choice.
 set -euo pipefail

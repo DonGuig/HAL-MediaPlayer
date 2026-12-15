@@ -1,6 +1,6 @@
 # --- HiFiBerry ---
-# To use a HiFiBerry card: uncomment the ONE line for your board, reboot,
-# then select "HiFiBerry" as the audio output in the web UI.
+# To use a HiFiBerry card: choose your board in the web UI (or uncomment its line here,
+# ONE only), reboot, then select "HiFiBerry" as the audio output in the web UI.
 # Board list: https://www.hifiberry.com/docs/software/configuring-linux-3-18-x/
 # Overlay names are for kernel 6.1.77 and later (Trixie ships 6.12).
 [all]

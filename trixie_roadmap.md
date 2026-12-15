@@ -184,7 +184,8 @@ The three big breaking changes:
   - [ ] Verify on hardware: interlaced HDMI (1080i, 576i, 480i), 4K on Pi 4, and each composite norm, SECAM and PAL60 especially.
 
 **Setup, audio**
-- [x] HiFiBerry note points to `/boot/firmware/config.txt`.
+- [x] HiFiBerry board dropdown: `POST /api/setHifiberryBoard` comments and uncomments the overlay lines of `config.txt` (parameters added by hand are kept), and adds the list if it's missing. An overlay that isn't in the list shows as "Set by hand in config.txt". Factory reset goes back to no board. Tests: `packages/tests/test_boot_config.py`.
+  - [ ] Verify on hardware: choose the board, reboot, select HiFiBerry as the output, then go back to None.
 - [x] "Headphone jack" hidden on Pi 5.
 - [x] The default audio output isn't `"jack"` on Pi 5, including after a factory reset (see §4). Server side.
 

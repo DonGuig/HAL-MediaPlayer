@@ -10,7 +10,7 @@ import magic
 import __main__
 
 from .utils import network
-from .utils.boot_config import CONFIG_TXT_PATH, write_config_txt, apply_video_mode, get_video_mode, is_overlay_active, get_pi_model, get_pi_name, default_audio_output, has_hifiberry_overlay
+from .utils.boot_config import CONFIG_TXT_PATH, write_config_txt, apply_video_mode, get_video_mode, is_overlay_active, get_pi_model, get_pi_name, default_audio_output, get_hifiberry, set_hifiberry_board
 
 http_api = Blueprint("http_api", __name__)
 
@@ -381,10 +381,20 @@ def set_audio_output():
         return Response(str(e), status=500)
 
 
-@http_api.get('/api/getHifiberryOverlay')
-def get_hifiberry_overlay():
-    # null when config.txt can't be read
-    return {"configured": has_hifiberry_overlay()}
+@http_api.get('/api/getHifiberryBoard')
+def get_hifiberry_board():
+    # configured: null when config.txt can't be read; board: null when none, or an overlay set by hand
+    return get_hifiberry()
+
+
+@http_api.post('/api/setHifiberryBoard')
+def set_hifiberry_board_route():
+    try:
+        # board: an overlay name without "hifiberry-", or null for none. Takes effect after a reboot
+        set_hifiberry_board(request.json["board"])
+        return Response(status=200)
+    except Exception as e:
+        return network_error_response(e)
 
 
 @http_api.get('/api/getHostname')
@@ -761,6 +771,12 @@ def factory_reset():
         __main__.cfg_handler.change_config("audio_output", default_audio_output())
 
         print('put audio out back to its default')
+
+        # no HiFiBerry board
+
+        set_hifiberry_board(None)
+
+        print('remove the HiFiBerry overlay')
 
         # back to HDMI video output (config.txt managed block and cmdline.txt)
 

@@ -11,20 +11,19 @@
   import { onMount } from "svelte";
   import Segmented from "$lib/components/Segmented.svelte";
   import Field from "$lib/components/Field.svelte";
+  import Select, { type SelectGroup, type SelectOption } from "$lib/components/Select.svelte";
   import { player } from "$lib/player.svelte";
   import { api, send } from "$lib/api";
 
   type VideoOutput = "HDMI" | "Composite";
   type VideoSetting = { videoOutput: VideoOutput; mode: string | null };
-  type Option = { value: string; label: string };
-  type Group = { label: string | null; options: Option[] };
 
   const CONFIG_DOCS = "https://www.raspberrypi.com/documentation/computers/config_txt.html";
 
-  const hdmiMode = (id: string, size: string, rate: string): Option => ({ value: id, label: `${id} (${size}, ${rate})` });
+  const hdmiMode = (id: string, size: string, rate: string): SelectOption => ({ value: id, label: `${id} (${size}, ${rate})` });
 
   // The Pi 3 can't output 4K
-  const hdmiGroups = $derived<Group[]>([
+  const hdmiGroups = $derived<SelectGroup[]>([
     { label: null, options: [{ value: "auto", label: "Let the display decide" }] },
     ...(player.piModel === "pi3"
       ? []
@@ -53,7 +52,7 @@
     },
   ]);
 
-  const compositeGroups: Group[] = [
+  const compositeGroups: SelectGroup[] = [
     {
       label: null,
       options: [
@@ -151,7 +150,7 @@
     if (await send("/sendConfigTXT", { body: { txt: configTxt } })) {
       editing = false;
       toast.success("config.txt saved");
-      player.refreshHifiberryOverlay().catch(() => {});
+      player.refreshHifiberry().catch(() => {});
       player.askForReboot();
     }
     saving = false;
@@ -163,7 +162,7 @@
     <Card.Title>Video output</Card.Title>
     <Card.Description>
       Applying only rewrites the HAL Media Player block of config.txt and its video values in cmdline.txt.
-      HiFiBerry and other manual edits are kept. Changes take effect after a reboot.
+      The HiFiBerry board and manual edits are kept. Changes take effect after a reboot.
     </Card.Description>
   </Card.Header>
   <Card.Content class="space-y-4">
@@ -172,9 +171,9 @@
     {/if}
     <Field id="video-mode" label={output === "HDMI" ? "Signal" : "Standard"}>
       {#if output === "HDMI"}
-        {@render select(hdmiGroups, hdmi, (v) => (hdmi = v))}
+        <Select id="video-mode" groups={hdmiGroups} value={hdmi} disabled={player.overlayActive} onchange={(v) => (hdmi = v)} />
       {:else}
-        {@render select(compositeGroups, composite, (v) => (composite = v))}
+        <Select id="video-mode" groups={compositeGroups} value={composite} disabled={player.overlayActive} onchange={(v) => (composite = v)} />
       {/if}
     </Field>
     <p class="text-xs text-muted-foreground">{detail}</p>
@@ -191,26 +190,6 @@
     </div>
   </Card.Content>
 </Card.Root>
-
-{#snippet select(groups: Group[], value: string, onchange: (value: string) => void)}
-  <select
-    id="video-mode"
-    {value}
-    disabled={player.overlayActive}
-    onchange={(e) => onchange(e.currentTarget.value)}
-    class="h-8 w-full min-w-0 rounded-lg border border-input bg-transparent px-2 text-base outline-none transition-colors focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/50 disabled:cursor-not-allowed disabled:opacity-50 md:text-sm dark:bg-input/30 [&_option]:bg-popover [&_option]:text-popover-foreground"
-  >
-    {#each groups as group (group.label)}
-      {#if group.label}
-        <optgroup label={group.label}>
-          {#each group.options as option (option.value)}<option value={option.value}>{option.label}</option>{/each}
-        </optgroup>
-      {:else}
-        {#each group.options as option (option.value)}<option value={option.value}>{option.label}</option>{/each}
-      {/if}
-    {/each}
-  </select>
-{/snippet}
 
 <Dialog.Root bind:open={editing}>
   <Dialog.Content class="sm:max-w-2xl">

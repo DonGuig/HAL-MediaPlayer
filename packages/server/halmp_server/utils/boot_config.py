@@ -1,7 +1,7 @@
 # Read and write the Raspberry Pi boot files (/boot/firmware on Bookworm and later).
-# The server only owns a marked block at the end of config.txt and a few values in
-# cmdline.txt; the rest (stock defaults, HiFiBerry overlays, PARTUUID, manual edits)
-# is left untouched.
+# The server only owns a marked block at the end of config.txt, which HiFiBerry overlay
+# is uncommented, and a few values in cmdline.txt; the rest (stock defaults, PARTUUID,
+# manual edits) is left untouched.
 import re
 import subprocess
 from pathlib import Path
@@ -166,17 +166,82 @@ def default_audio_output() -> str:
     return "HDMI" if is_pi5() else "jack"
 
 
-HIFIBERRY_OVERLAY_RE = re.compile(r"^\s*dtoverlay\s*=\s*hifiberry-", re.IGNORECASE)
+HIFIBERRY_BEGIN = "# --- HiFiBerry ---"
+HIFIBERRY_END = "# --- HiFiBerry: end ---"
+# An overlay line, commented or not. Groups: the "#" if any, the overlay name without "hifiberry-"
+HIFIBERRY_OVERLAY_RE = re.compile(r"^\s*(#?)[\s#]*dtoverlay\s*=\s*hifiberry-([\w-]+)", re.IGNORECASE)
+# These need the Pi 5's extra I2S lanes
+HIFIBERRY_PI5_BOARDS = ("dac8x",)
 
 
-def has_hifiberry_overlay() -> bool | None:
-    """ Whether config.txt loads a HiFiBerry overlay (an uncommented dtoverlay=hifiberry-... line).
-    None when config.txt can't be read (not running on a Pi). """
+def _hifiberry_overlay(line: str, commented: bool) -> str | None:
+    match = HIFIBERRY_OVERLAY_RE.match(line)
+    if match is None or bool(match.group(1)) != commented:
+        return None
+    return match.group(2).lower()
+
+
+def hifiberry_boards() -> list:
+    """ The boards that can be chosen: overlay names without "hifiberry-", from the list added to config.txt """
+    lines = (BOOT_CONFIGS_PATH / "hifiberry.txt").read_text().splitlines()
+    return [board for line in lines if (board := _hifiberry_overlay(line, commented=True))]
+
+
+def hifiberry_from_config(config: str) -> dict:
+    """ configured: whether a HiFiBerry overlay is loaded. board: which one, None when there is none
+    or when it was set by hand to something else than one of the known boards """
+    active = {board for line in config.splitlines() if (board := _hifiberry_overlay(line, commented=False))}
+    board = next(iter(active)) if len(active) == 1 else None
+    return {"configured": bool(active), "board": board if board in hifiberry_boards() else None}
+
+
+def get_hifiberry() -> dict:
     try:
         with open(CONFIG_TXT_PATH, 'r') as f:
-            return any(HIFIBERRY_OVERLAY_RE.match(line) for line in f)
+            return hifiberry_from_config(f.read())
     except OSError:
-        return None
+        # Not running on a Pi
+        return {"configured": None, "board": None}
+
+
+def replace_hifiberry_board(config: str, board: str | None) -> str:
+    """ Return config with only the overlay of board loaded, or no HiFiBerry overlay if board is None.
+    Lines are commented and uncommented rather than rewritten, which keeps parameters added by hand. """
+    lines = ["#" + line if _hifiberry_overlay(line, commented=False) else line
+             for line in config.splitlines()]
+
+    if board is not None:
+        stripped = [line.strip() for line in lines]
+        if HIFIBERRY_BEGIN not in stripped:
+            # Installed before the list existed, or deleted by hand: add it before the managed block
+            at = stripped.index(MANAGED_BEGIN) if MANAGED_BEGIN in stripped else len(lines)
+            section = (BOOT_CONFIGS_PATH / "hifiberry.txt").read_text().splitlines()
+            lines[at:at] = [*([""] if at > 0 and stripped[at - 1] else []), *section, ""]
+            stripped = [line.strip() for line in lines]
+        begin = stripped.index(HIFIBERRY_BEGIN)
+        if HIFIBERRY_END not in stripped[begin:]:
+            raise ValueError("config.txt has broken HiFiBerry markers, fix them by hand")
+        end = stripped.index(HIFIBERRY_END, begin)
+
+        for i in range(begin, end):
+            if _hifiberry_overlay(lines[i], commented=True) == board:
+                lines[i] = lines[i].lstrip("# \t")
+                break
+        else:
+            lines.insert(end, f"dtoverlay=hifiberry-{board}")
+
+    return "\n".join(lines).rstrip("\n") + "\n"
+
+
+def set_hifiberry_board(board: str | None):
+    if board is not None:
+        if board not in hifiberry_boards():
+            raise ValueError("Unknown HiFiBerry board %s" % board)
+        if board in HIFIBERRY_PI5_BOARDS and get_pi_model() in ("pi3", "pi4"):
+            raise ValueError("This HiFiBerry board needs a Raspberry Pi 5")
+    with open(CONFIG_TXT_PATH, 'r') as f:
+        config = f.read()
+    write_config_txt(replace_hifiberry_board(config, board))
 
 
 def is_overlay_active() -> bool:
