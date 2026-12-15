@@ -94,7 +94,9 @@ The three big breaking changes:
 
 - [x] **Choosing the country** (`GET /api/getWifiCountry`, `POST /api/setWifiCountry`): applied right away, also in the hotspot's settings, and restarts the hotspot if it runs. About ten countries don't allow its 5 GHz channel (36): if the hotspot can't start, the previous country is put back. Needs the updated sudoers file, so run `install_service.sh` again on players already installed.
 - [x] **Open networks**: an empty password joins a network without security. Tests for both: `packages/tests/test_network.py`.
-- [ ] Verify on hardware: change the country in each Wi-Fi mode (Off must stay off), check it after a reboot, and with a 5 GHz hotspot on Pi 4 or Pi 5 try a country without channel 36 (Bangladesh, for example). Join an open network with DHCP and a fixed IP, and a protected one with an empty password.
+- [x] Verified on a Pi: changing the country from the web UI.
+- [ ] Country, cases still to confirm: Wi-Fi stays off when it was Off, the hotspot comes back when it was running, and the country is kept after a reboot. With a 5 GHz hotspot on Pi 4 or Pi 5, try a country without channel 36 (Bangladesh, for example).
+- [ ] Verify open networks on hardware: join one with DHCP and with a fixed IP, and try a protected one with an empty password.
 
 **Install and image** (`systemd/setup_network.sh`, run by `install_service.sh`)
 - [x] **`eth0` profile**: stock images create "Wired connection 1", and the code expects `eth0`. The script creates a single `eth0` profile on the factory fixed IP and deletes the other wired profiles. Re-running it keeps the DHCP or fixed IP choice.
