@@ -13,6 +13,8 @@
     "/shutdown",
     "/hdmi_on",
     "/hdmi_off",
+    "/eq_on",
+    "/eq_off",
     "/set_time time_in_seconds_float",
   ];
   const link = "text-primary underline underline-offset-4";

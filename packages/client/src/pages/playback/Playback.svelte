@@ -5,7 +5,7 @@
   import MediaFileCard from "./MediaFileCard.svelte";
 </script>
 
-<OverlayNotice message="Volume and delay changes are lost after a reboot, and the media file can't be changed." />
+<OverlayNotice message="Volume, delay and EQ changes are lost after a reboot, and the media file can't be changed." />
 <TransportCard />
 <div class="grid gap-4 md:grid-cols-2">
   <AudioCard />

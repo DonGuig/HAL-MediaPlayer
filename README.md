@@ -40,6 +40,19 @@ python3 -m pip install dnspython==2.2.1
 
 On the RPi, execute the script `packages/server/halmp_server/systemd/install_service.sh`.
 
+#### Equalizer
+
+The parametric EQ is our own VLC filter, in `packages/server/halmp_server/vlc_plugin`, because VLC has no parametric EQ that can be adjusted during playback. `install_service.sh` installs what it needs and builds it. Run the script again after changing the filter, or after a VLC upgrade beyond 3.0.x. To only rebuild the filter:
+
+```shell
+make -C packages/server/halmp_server/vlc_plugin
+sudo systemctl restart halmp
+```
+
+Without the built filter (on a Mac, for example), the server works normally and the web UI shows the EQ as not available.
+
+The processing itself is tested without VLC or a Pi: `python3 packages/tests/test_peq.py`.
+
 #### Networking
 
 `install_service.sh` runs `setup_network.sh`, which:

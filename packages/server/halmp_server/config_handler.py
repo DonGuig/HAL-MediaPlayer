@@ -11,7 +11,10 @@ config_file_path = config_folder_path / "config.json"
 default_config = {
     "volume" : 100,
     "audio_delay": 0,
-    "audio_output":"jack"
+    "audio_output":"jack",
+    "eq_enabled": False,
+    "eq_preamp": 0,
+    "eq_bands": []
 }
 
 class ConfigHandler():

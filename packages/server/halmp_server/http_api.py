@@ -302,6 +302,40 @@ def set_audio_delay():
         return Response(str(e), status=500)
 
 
+@http_api.get('/api/getEq')
+def get_eq():
+    return __main__.vlc_handler.equalizer.get_state()
+
+
+@http_api.post('/api/setEq')
+def set_eq():
+    try:
+        # save is False while a band is being dragged: the change is heard, but not written to the SD card
+        __main__.vlc_handler.equalizer.set_settings(
+            request.json["preamp"], request.json["bands"], request.json.get("save", True))
+        return Response(status=200)
+    except Exception as e:
+        return Response(str(e), status=500)
+
+
+@http_api.post('/api/eq_on')
+def eq_on():
+    try:
+        __main__.vlc_handler.equalizer.set_enabled(True)
+        return Response(status=200)
+    except Exception as e:
+        return Response(str(e), status=500)
+
+
+@http_api.post('/api/eq_off')
+def eq_off():
+    try:
+        __main__.vlc_handler.equalizer.set_enabled(False)
+        return Response(status=200)
+    except Exception as e:
+        return Response(str(e), status=500)
+
+
 @http_api.get('/api/getWiredNetwokConfig')
 def get_wired_network_config():
     try:
@@ -715,6 +749,12 @@ def factory_reset():
         __main__.cfg_handler.change_config("audio_delay", 0)
 
         print('put audio delay at 0')
+
+        # no EQ
+
+        __main__.vlc_handler.equalizer.reset()
+
+        print('reset the EQ')
 
         # back to the default audio device, applied when the player starts after the reboot
 

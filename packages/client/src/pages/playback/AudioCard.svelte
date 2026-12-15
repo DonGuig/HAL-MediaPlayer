@@ -6,13 +6,19 @@
   import { Label } from "$lib/components/ui/label";
   import Volume2Icon from "@lucide/svelte/icons/volume-2";
   import TimerIcon from "@lucide/svelte/icons/timer";
+  import SlidersVerticalIcon from "@lucide/svelte/icons/sliders-vertical";
+  import { Button } from "$lib/components/ui/button";
   import { api, send } from "$lib/api";
+  import { eq } from "$lib/eq.svelte";
+  import EqDialog from "./EqDialog.svelte";
 
   const MAX_VOLUME = 200;
 
   // null while the number input is empty
   let volume = $state<number | null>(100);
   let delayMs = $state<number | null>(0);
+  let eqOpen = $state(false);
+  const eqOn = $derived(eq.enabled && eq.available !== false);
 
   function sendVolume() {
     volume = Math.min(MAX_VOLUME, Math.max(0, Math.round(volume ?? 0)));
@@ -34,6 +40,7 @@
   onMount(() => {
     api.get<{ volume: number }>("/getVolume").then((res) => (volume = res.volume), () => {});
     api.get<{ delay: number }>("/getAudioDelay").then((res) => (delayMs = res.delay / 1000), () => {});
+    return eq.watch();
   });
 </script>
 
@@ -65,10 +72,18 @@
     </div>
     <div class="space-y-3">
       <Label for="delay" class="text-muted-foreground"><TimerIcon class="size-4" />Audio delay</Label>
-      <div class="relative w-32">
-        <Input id="delay" type="number" step={1} bind:value={delayMs} onchange={sendDelay} class="pr-9 tabular-nums" />
-        <span class="pointer-events-none absolute inset-y-0 right-2.5 flex items-center text-sm text-muted-foreground">ms</span>
+      <div class="flex items-center gap-4">
+        <div class="relative w-32">
+          <Input id="delay" type="number" step={1} bind:value={delayMs} onchange={sendDelay} class="pr-9 tabular-nums" />
+          <span class="pointer-events-none absolute inset-y-0 right-2.5 flex items-center text-sm text-muted-foreground">ms</span>
+        </div>
+        <Button variant="outline" aria-haspopup="dialog" onclick={() => (eqOpen = true)}>
+          <SlidersVerticalIcon />EQ
+          <span class={eqOn ? "text-primary" : "text-muted-foreground"}>{eqOn ? "On" : "Off"}</span>
+        </Button>
       </div>
     </div>
   </Card.Content>
 </Card.Root>
+
+<EqDialog bind:open={eqOpen} />

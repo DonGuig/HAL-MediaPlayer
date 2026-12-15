@@ -10,6 +10,7 @@ import vlc
 
 import __main__
 from .utils import hdmi_power
+from .utils.equalizer import Equalizer
 
 
 media_folder_path = Path(__file__).parent / "media"
@@ -45,11 +46,16 @@ class VLC_Handler():
         elif sys.platform.startswith("darwin"):
             args = '-V dummy --input-repeat 999'
 
+        # Before the VLC instance, which loads the EQ filter
+        self.equalizer = Equalizer()
+        self.equalizer.prepare_vlc()
+
         self.hdmi_is_off = False
         self.hdmi_off_time = None
         self.vlc_instance = vlc.Instance(args)
         self.media_list_player = self.vlc_instance.media_list_player_new()
         self.media_player = self.media_list_player.get_media_player()
+        self.equalizer.attach(self.media_player)
         self.media_file = None
         self.media_list = None
         # Set whenever get_player_status() may return something new

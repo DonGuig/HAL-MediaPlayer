@@ -18,6 +18,12 @@ command -v uv >/dev/null || { echo "uv not found: install it first (https://docs
 (cd "$PROJECT_DIR/packages/server" && uv sync --frozen)
 (cd "$PROJECT_DIR/packages/OSCserver" && uv venv --allow-existing && uv pip install -r requirements.txt)
 
+# VLC filter for the equalizer, built against the installed VLC
+if ! { command -v gcc && command -v make && pkg-config --exists vlc-plugin; } >/dev/null 2>&1; then
+    sudo apt-get install -y gcc libc6-dev make pkg-config libvlccore-dev
+fi
+make -C "$SYSTEMD_DIR/../vlc_plugin"
+
 # Scoped sudo rights for the server; validated first so a bad file can't break sudo
 sudo visudo -c -f "$SYSTEMD_DIR/halmp.sudoers"
 sudo install -m 440 "$SYSTEMD_DIR/halmp.sudoers" /etc/sudoers.d/halmp

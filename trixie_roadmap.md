@@ -68,6 +68,13 @@ The three big breaking changes:
 - [x] `get_audio_outputs_list` matches on the ALSA device name instead of description strings: card id `Headphones` for the jack, an id containing `hifiberry` for HiFiBerry. USB cards are found through `/proc/asound/<id>/usbid`, since their id comes from the product name. The first USB card wins.
 - [x] Verify on hardware: check the names with `aplay -L` and `ls /proc/asound/`, then select jack, HDMI, USB and HiFiBerry from the UI.
 
+**Equalizer**
+- **Decision: our own VLC filter** (`vlc_plugin/`), with bell, high pass and low pass bands. VLC's `equalizer` has 10 fixed bands, and its `param_eq` can't be changed during playback. CamillaDSP would add a daemon, an ALSA loopback and latency, for crossovers and FIR filters that aren't needed.
+- libVLC ignores `--audio-filter`: a media player can only add the filter named `equalizer`, with `set_equalizer()`. So ours takes that name, with a higher score than VLC's.
+- [ ] Verify on hardware: each band type on jack, HDMI, USB and HiFiBerry; settings kept after stop/play, an output change, HDMI off/on and a reboot, and cleared by a factory reset; `/eq_on` and `/eq_off` over OSC.
+- [ ] Verify CPU load and lip sync on a Pi 3 with 10 bands and a 1080p file.
+- [ ] Changes are heard about 1.2 s late (measured on a Mac), because VLC reads files 1 s ahead. `--file-caching=100` brings it down to 0.25–0.45 s: check on a Pi 3 that playback and looping stay smooth before using it.
+
 ## 5. Networking (wired and Wi-Fi) — **small to medium**
 
 **Decisions**
@@ -134,7 +141,7 @@ The three big breaking changes:
 
 - [x] **PEP 668**: system-wide `pip install` is refused, so the README's `pip install eventlet` / `dnspython` steps are dead. `pyproject.toml` + `uv.lock` + `.python-version` 3.13 already exist, and **Trixie ships Python 3.13**. Run both servers from venvs with `ExecStart=/home/<user>/…/.venv/bin/python -m …`. The bare `python` command doesn't exist without `python-is-python3`.
 - [ ] Give the OSC server a `pyproject.toml`. It already runs from a venv, created from `requirements.txt` by `install_service.sh`.
-- [ ] System packages still needed: `vlc` / `libvlc`, `libmagic1t64` (the Trixie name of `libmagic1`), `rsync`. To list in the README (§13).
+- [ ] System packages still needed: `vlc` / `libvlc`, `libmagic1t64` (the Trixie name of `libmagic1`), `rsync`. `install_service.sh` installs those of the equalizer (`gcc`, `libc6-dev`, `make`, `pkg-config`, `libvlccore-dev`). To list in the README (§13).
 - [x] **No default `pi` user.** `/home/pi` is hard-coded in both units, in `shutil.disk_usage("/home/pi")` (`getAvailableSpace`, `getFSSize`). Either create `pi` when building the image, or make paths relative to the app or `Path.home()`. → Keep `pi`, created in the image, so the hard-coded paths stay.
 - [x] Add an explicit `/etc/sudoers.d/halmp` for `nmcli`, `raspi-config`, `reboot`, `shutdown` and `cp`, instead of relying on the default user's NOPASSWD entry.
 - [x] **authbind** still works, but `AmbientCapabilities=CAP_NET_BIND_SERVICE` in the unit is cleaner and removes a dependency. The unit uses `AmbientCapabilities`. The README still has the old authbind section (see §13).
