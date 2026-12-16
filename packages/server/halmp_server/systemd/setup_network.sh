@@ -6,6 +6,8 @@ set -euo pipefail
 SYSTEMD_DIR="$(cd "$(dirname "$0")" && pwd)"
 # Until another one is chosen in the web UI
 DEFAULT_WIFI_COUNTRY=FR
+# The same as a factory reset (DEFAULT_HOSTNAME in utils/network.py)
+DEFAULT_HOSTNAME=halmp
 
 # NetworkManager owns the network, not cloud-init/netplan
 if [ -d /etc/cloud/cloud.cfg.d ]; then
@@ -30,6 +32,11 @@ else
         connection.autoconnect-priority 100 \
         ipv4.method manual ipv4.addresses 192.168.1.2/24 \
         ipv4.link-local fallback ipv4.dhcp-timeout infinity ipv4.may-fail yes
+    # Only on a new install, like this profile: a player already in use keeps its address.
+    # A name chosen in Raspberry Pi Imager is kept too.
+    if [ "$(cat /etc/hostname)" = raspberrypi ]; then
+        sudo raspi-config nonint do_hostname "$DEFAULT_HOSTNAME"
+    fi
 fi
 
 # Remove the other wired profiles ("Wired connection 1", netplan-*), so only eth0 can

@@ -48,8 +48,8 @@
   <Card.Root>
     <Card.Header><Card.Title>Network</Card.Title></Card.Header>
     <Card.Content class="text-sm text-muted-foreground">
-      Changing the hostname in the Network tab changes how you reach the player: it's no longer available through
-      raspberrypi.local, but through <i>yourhostname</i>.local.
+      By default, the player is available at halmp.local. Changing the hostname in the Network tab changes how you reach
+      it: it's then at <i>yourhostname</i>.local instead.
     </Card.Content>
   </Card.Root>
 

@@ -162,7 +162,7 @@ class Player {
     return this.#goOffline("/factory_reset", {
       title: "The player has been reset and is rebooting…",
       detail:
-        "It comes back as raspberrypi.local, at 192.168.1.2 on wired Ethernet, or at 192.168.4.1 on its Wi-Fi hotspot HAL-MediaPlayer-… (password halmediaplayer).",
+        "It comes back as halmp.local, at 192.168.1.2 on wired Ethernet, or at 192.168.4.1 on its Wi-Fi hotspot HAL-MediaPlayer-… (password halmediaplayer).",
       waiting: true,
     });
   }

@@ -38,6 +38,7 @@ You need a Raspberry Pi 3, 4 or 5 with internet access, and a computer with Node
 With [Raspberry Pi Imager](https://www.raspberrypi.com/software/), flash **Raspberry Pi OS Lite (64-bit)**, based on Debian 13 "Trixie". In its settings:
 
 - name the user `pi`: the paths in the systemd units depend on it,
+- keep the hostname `raspberrypi`, which the install script changes to `halmp`, or choose your own, which it keeps,
 - enable SSH,
 - enter your Wi-Fi network, for the reason given in step 5.
 
@@ -88,7 +89,7 @@ sudo reboot
 #### 6. Open the web UI
 
 - **Wired**: `http://192.168.1.2`, from a computer with an address on the same network, like `192.168.1.10` (netmask `255.255.255.0`).
-- **Wi-Fi**: if the Raspberry Pi was on a Wi-Fi network during the install, it stays on it: `http://raspberrypi.local`. Otherwise it starts its own hotspot, `HAL-MediaPlayer-XXXX` (password `halmediaplayer`): join it, then open `http://192.168.4.1`.
+- **Wi-Fi**: if the Raspberry Pi was on a Wi-Fi network during the install, it stays on it: `http://halmp.local`, or the hostname you chose in step 1. Otherwise it starts its own hotspot, `HAL-MediaPlayer-XXXX` (password `halmediaplayer`): join it, then open `http://192.168.4.1`.
 
 If the page doesn't open, look at the service and its log:
 
@@ -121,6 +122,7 @@ They run as `pi`, except the last three, which need root. The few commands that 
 `setup_network.sh`:
 
 - stops cloud-init from managing the network, so Wi-Fi settings entered later in Raspberry Pi Imager for an image of this player won't apply,
+- on a new install, changes the hostname `raspberrypi` to `halmp`, the same as a factory reset. Any other hostname is kept,
 - sets the Wi-Fi country to `FR` if none is set yet (it can be changed in the web UI),
 - creates the single wired profile `eth0` on the fixed IP `192.168.1.2` (netmask `255.255.255.0`), the same as a factory reset, and deletes the other wired profiles. If DHCP is selected in the web UI, the player takes a link-local (169.254.x.x) address when no other address is set.
 
@@ -190,6 +192,8 @@ Everyone who downloads the image can read the whole SD card. Do this last: it re
     git -C ~/HAL-MediaPlayer remote -v
     # The /boot/firmware line has "defaults,noatime", without "ro"
     grep /boot/firmware /etc/fstab
+    # Prints halmp, for http://halmp.local
+    cat /etc/hostname
     # Needed for the black screen: prints a path
     command -v chvt
     ```

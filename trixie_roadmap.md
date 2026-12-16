@@ -175,6 +175,8 @@ The three big breaking changes:
 ## 11. Hostname, reboot/shutdown, volume/delay, OSC, HTTP API — **little or nothing**
 
 - [x] `raspi-config nonint do_hostname` still works. Check that cloud-init doesn't reapply the Imager hostname on reboot (`preserve_hostname: true`). Verified: a hostname set from the UI survives a reboot.
+- [x] **Default hostname is `halmp`** (`http://halmp.local`), after a factory reset and on new installs (`setup_network.sh`), so also in the release image. A name chosen in Raspberry Pi Imager is kept, and so is the name of a player already installed until its next factory reset.
+- [ ] Verify on hardware: `halmp.local` after a factory reset, after a new install, and on a card flashed with the release image.
 - Flask, Socket.IO and python-osc are unaffected apart from the venv change.
 
 ## 12. Web client — **rewritten in Svelte, to verify on hardware**
@@ -189,8 +191,9 @@ The three big breaking changes:
 - [x] Video output reworked: HDMI or Composite, then a dropdown. HDMI: "Let the display decide" or a forced signal (2160p60–24, hidden on Pi 3; 1080p60–24; 1080i60/50; 720p60/50; 576p50, 480p60, 576i50, 480i60), each written as `video=HDMI-A-1:<W>x<H>M@<rate>[i]D`. Composite: PAL, NTSC, SECAM, NTSC-J, PAL-M, PAL-N, PAL60 (`vc4.tv_norm=PAL` on a 525-line mode). The current setting is read back from `cmdline.txt` (`GET /api/getVideoOutput`) and changes go through an Apply button.
   - [x] Computer and projector resolutions added (2560x1440, 1920x1200, 1600x1200, 1280x1024, 1280x800, 1024x768 at 60, 50, 30, 25 and 24 Hz). 2560x1440 is hidden on Pi 3 (2048 pixels wide at most), and 1024x768 has no 24 Hz (pixel clock below HDMI's minimum). 1920x1200 and 2560x1440 at 60 Hz ask for reduced blanking (`MR`): without it, 1920x1200 is over the Pi 3's 162 MHz limit. The kernel uses these timings only when the display doesn't list the mode itself.
   - [x] The card shows the selected mode and the signal really sent, with its exact refresh rate (`GET /api/getVideoSignal`, `utils/video_signal.py`). It is read from the kernel's display driver, and never while HDMI is off: closing the display then would turn the signal back on. Tests: `packages/tests/test_video_signal.py`.
-  - [ ] Verify the signal line on hardware: with "Let the display decide" and a forced mode, media playing and stopped, no display, and HDMI off (it must stay off when the Setup page is opened). Check that playback still starts after opening the page while stopped.
-  - [ ] Verify on hardware: 1920x1200 at 60 Hz on a Pi 3, with the display on at startup, then off.
+  - [x] Verified on a Pi: the signal line matches the display, with "Let the display decide" and with a forced mode; opening the Setup page leaves HDMI off; playback still starts after opening it while stopped.
+  - [ ] Signal line, case still to confirm: no display at startup.
+  - [ ] Verify on hardware: 1920x1200 at 60 Hz on a Pi 3, with the display on at startup, then off. No 1920x1200 display is available for now. Without one, the signal line can still confirm that the Pi 3 accepts the mode (1920×1200, 59.95 Hz expected), but not the picture.
   - [ ] Verify on hardware: interlaced HDMI (1080i, 576i, 480i), 4K on Pi 4, and each composite norm, SECAM and PAL60 especially.
 
 **Setup, audio**
