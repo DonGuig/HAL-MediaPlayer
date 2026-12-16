@@ -192,7 +192,7 @@ The three big breaking changes:
   - [x] Computer and projector resolutions added (2560x1440, 1920x1200, 1600x1200, 1280x1024, 1280x800, 1024x768 at 60, 50, 30, 25 and 24 Hz). 2560x1440 is hidden on Pi 3 (2048 pixels wide at most), and 1024x768 has no 24 Hz (pixel clock below HDMI's minimum). 1920x1200 and 2560x1440 at 60 Hz ask for reduced blanking (`MR`): without it, 1920x1200 is over the Pi 3's 162 MHz limit. The kernel uses these timings only when the display doesn't list the mode itself.
   - [x] The card shows the selected mode and the signal really sent, with its exact refresh rate (`GET /api/getVideoSignal`, `utils/video_signal.py`). It is read from the kernel's display driver, and never while HDMI is off: closing the display then would turn the signal back on. Tests: `packages/tests/test_video_signal.py`.
   - [x] Verified on a Pi: the signal line matches the display, with "Let the display decide" and with a forced mode; opening the Setup page leaves HDMI off; playback still starts after opening it while stopped.
-  - [ ] Signal line, case still to confirm: no display at startup.
+  - [x] Verified on a Pi: with no display at startup, the signal line says that none is detected.
   - [ ] Verify on hardware: 1920x1200 at 60 Hz on a Pi 3, with the display on at startup, then off. No 1920x1200 display is available for now. Without one, the signal line can still confirm that the Pi 3 accepts the mode (1920×1200, 59.95 Hz expected), but not the picture.
   - [ ] Verify on hardware: interlaced HDMI (1080i, 576i, 480i), 4K on Pi 4, and each composite norm, SECAM and PAL60 especially.
 
@@ -208,6 +208,8 @@ The three big breaking changes:
 **Other**
 - [x] "Expand file system" button and text kept, as the manual fallback (§10).
 - [x] Built files land in `halmp_server/static/`.
+- [x] The Media file card shows the file's resolution and frame rate, read by VLC without playing it (`utils/media_info.py`). Tests, which need VLC and ffmpeg: `packages/tests/test_media_info.py`.
+  - [ ] Verify on hardware: after an upload and a USB copy, during playback, and with an audio file.
 - [ ] Run on a player: upload, USB copy, seek, Wi-Fi and wired changes, read-only mode, reboot, factory reset.
 
 ## 13. README / image build

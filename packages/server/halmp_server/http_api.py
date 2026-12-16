@@ -188,7 +188,8 @@ def get_filename_and_size():
         fileName = __main__.vlc_handler.get_current_media_filename()
         print(fileName)
         fileSize = __main__.vlc_handler.get_current_media_file_size()
-        return {"fileName": fileName, "fileSize": fileSize}
+        videoFormat = __main__.vlc_handler.get_current_media_video_format()
+        return {"fileName": fileName, "fileSize": fileSize, "videoFormat": videoFormat}
     except Exception as e:
         return Response(str(e), status=500)
 

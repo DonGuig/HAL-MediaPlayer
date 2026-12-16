@@ -8,6 +8,8 @@ type PlayerStatus = { stopped: boolean; paused: boolean; time: number; length: n
 export type TransportCommand = "play" | "pause" | "restart" | "stop";
 // configured is null when config.txt can't be read. board is null when there is none, or an overlay set by hand
 type HifiberrySetting = { configured: boolean | null; board: string | null };
+// frameRate is null when the file doesn't tell
+export type VideoFormat = { width: number; height: number; frameRate: number | null };
 export type OfflineNotice = { title: string; detail?: string; waiting: boolean };
 
 // Shared player state: any component can import `player`, read its fields and call its methods.
@@ -26,6 +28,8 @@ class Player {
   length = $state(0);
   fileName = $state<string | null>(null);
   fileSize = $state(0);
+  // Null for an audio file, or when it can't be read
+  videoFormat = $state<VideoFormat | null>(null);
   freeSpace = $state(0);
   hostname = $state("");
   piModel = $state<string | null>(null);
@@ -43,11 +47,14 @@ class Player {
 
   async refreshFile() {
     const [file, space] = await Promise.all([
-      api.get<{ fileName: string | null; fileSize: number }>("/getFileNameAndSize", { silent: true }),
+      api.get<{ fileName: string | null; fileSize: number; videoFormat?: VideoFormat | null }>("/getFileNameAndSize", {
+        silent: true,
+      }),
       api.get<{ space: number }>("/getAvailableSpace", { silent: true }),
     ]);
     this.fileName = file.fileName;
     this.fileSize = file.fileSize;
+    this.videoFormat = file.videoFormat ?? null;
     this.freeSpace = space.space;
   }
 

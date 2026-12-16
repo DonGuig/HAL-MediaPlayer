@@ -9,7 +9,7 @@ from pathlib import Path
 import vlc
 
 import __main__
-from .utils import hdmi_power, video_signal
+from .utils import hdmi_power, media_info, video_signal
 from .utils.equalizer import Equalizer
 
 
@@ -58,6 +58,9 @@ class VLC_Handler():
         self.equalizer.attach(self.media_player)
         self.media_file = None
         self.media_list = None
+        # The last file read by get_current_media_video_format, and its result
+        self._video_format = (None, None)
+        self._video_format_lock = threading.Lock()
         # Set whenever get_player_status() may return something new
         self.status_changed = threading.Event()
         events = self.media_player.event_manager()
@@ -293,6 +296,24 @@ class VLC_Handler():
 
     def get_current_media_file_size(self):
         return os.path.getsize(self.media_file) if self.media_file else 0
+
+    def get_current_media_video_format(self):
+        """ width, height and frameRate, or None for an audio file or when it can't be read """
+        media_file = self.media_file
+        if not media_file:
+            return None
+        with self._video_format_lock:
+            try:
+                stat = os.stat(media_file)
+                # A new file can have the same name
+                key = (media_file, stat.st_mtime_ns, stat.st_size)
+                if self._video_format[0] != key:
+                    self._video_format = (key, media_info.read_video_format(self.vlc_instance, media_file))
+                return self._video_format[1]
+            except Exception as e:
+                # The name and size are still worth showing
+                print(f"Could not read the video format: {e}")
+                return None
 
 
 if __name__ == '__main__':

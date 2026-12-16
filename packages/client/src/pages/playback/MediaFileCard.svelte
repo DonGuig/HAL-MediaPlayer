@@ -17,6 +17,17 @@
 
   const ACCEPTED_FILES = ".mov,.mp4,.mp3,.wav,.flac,.aac,.aiff";
 
+  const details = $derived.by(() => {
+    const parts = [formatBytes(player.fileSize)];
+    if (player.videoFormat) {
+      const { width, height, frameRate } = player.videoFormat;
+      parts.push(`${width}×${height}`);
+      if (frameRate) parts.push(`${frameRate} fps`);
+    }
+    parts.push(player.overlayActive ? "free space unavailable" : `${formatBytes(player.freeSpace)} free`);
+    return parts.join(" · ");
+  });
+
   type Task = { title: string; name: string; size: number };
   let task = $state<Task | null>(null);
   let progress = $state(0);
@@ -88,9 +99,7 @@
       </div>
       <div class="min-w-0 flex-1">
         <p class="truncate text-sm font-medium" title={player.fileName}>{player.fileName ?? "No media file"}</p>
-        <p class="text-xs text-muted-foreground">
-          {formatBytes(player.fileSize)} · {player.overlayActive ? "free space unavailable" : `${formatBytes(player.freeSpace)} free`}
-        </p>
+        <p class="text-xs text-muted-foreground">{details}</p>
       </div>
     </div>
 
