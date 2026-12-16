@@ -9,7 +9,7 @@ from pathlib import Path
 import vlc
 
 import __main__
-from .utils import hdmi_power
+from .utils import hdmi_power, video_signal
 from .utils.equalizer import Equalizer
 
 
@@ -191,6 +191,14 @@ class VLC_Handler():
     def _wake_hdmi(self):
         hdmi_power.power_up()
         self.hdmi_is_off = False
+
+    def get_video_signal(self):
+        """ off: turned off with hdmi_off. signal: what is being sent, None when there is nothing """
+        with hdmi_power.display_lock:
+            # hdmi_is_off is set before the signal is cut, so the display is never opened after that
+            if self.hdmi_is_off:
+                return {"off": True, "signal": None}
+            return {"off": False, "signal": video_signal.get_video_signal()}
 
     def _resume_at(self, time_ms, paused):
         # Muted so nothing is heard between starting the media and seeking back

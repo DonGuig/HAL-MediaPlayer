@@ -470,6 +470,15 @@ def get_video_output():
         return Response(str(e), status=500)
 
 
+@http_api.get('/api/getVideoSignal')
+def get_video_signal():
+    # What is really being sent, as opposed to the setting returned by getVideoOutput
+    try:
+        return __main__.vlc_handler.get_video_signal()
+    except Exception as e:
+        return Response(str(e), status=500)
+
+
 @http_api.post('/api/setVideoOutput')
 def set_video_output():
     try:

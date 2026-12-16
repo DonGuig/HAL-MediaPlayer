@@ -3,11 +3,15 @@
 # silently ignores it otherwise), so VLC must have closed its video output first.
 import os
 import subprocess
+import threading
 import time
 
 FB_BLANK_PATH = "/sys/class/graphics/fb0/blank"
 FB_BLANK_UNBLANK = "0\n"
 FB_BLANK_POWERDOWN = "4\n"
+
+# Held while reading the video signal: closing the display after the signal is cut would turn it back on
+display_lock = threading.Lock()
 
 
 def _set_fb_blank(value: str):
@@ -37,7 +41,8 @@ def power_down(timeout: float = 3.0):
         if time.monotonic() > deadline:
             raise Exception("VLC did not release the display, HDMI signal is still on")
         time.sleep(0.05)
-    _set_fb_blank(FB_BLANK_POWERDOWN)
+    with display_lock:
+        _set_fb_blank(FB_BLANK_POWERDOWN)
 
 
 def power_up():

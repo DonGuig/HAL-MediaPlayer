@@ -12,11 +12,13 @@
   import Segmented from "$lib/components/Segmented.svelte";
   import Field from "$lib/components/Field.svelte";
   import Select, { type SelectGroup, type SelectOption } from "$lib/components/Select.svelte";
-  import { player } from "$lib/player.svelte";
+  import { player, socket } from "$lib/player.svelte";
   import { api, send } from "$lib/api";
 
   type VideoOutput = "HDMI" | "Composite";
   type VideoSetting = { videoOutput: VideoOutput; mode: string | null };
+  type VideoSignal = { width: number; height: number; refresh: number; interlaced: boolean; displayDetected: boolean };
+  type VideoSignalStatus = { off: boolean; signal: VideoSignal | null };
 
   const CONFIG_DOCS = "https://www.raspberrypi.com/documentation/computers/config_txt.html";
 
@@ -119,12 +121,24 @@
         ? "Uses the display's preferred mode."
         : "Sent even when no display is detected, for example if the player starts before the screen. The display must support it.",
   );
-  const currentLabel = $derived.by(() => {
+  const selectedLabel = $derived.by(() => {
     if (!current) return "";
     if (current.mode === null) return `${current.videoOutput}, set by hand in cmdline.txt`;
+    if (current.mode === "auto") return `${current.videoOutput}, let the display decide`;
     const groups = current.videoOutput === "HDMI" ? hdmiGroups : compositeGroups;
     const option = groups.flatMap((g) => g.options).find((o) => o.value === current!.mode);
     return `${current.videoOutput}, ${option?.label ?? current.mode}`;
+  });
+
+  // What the player really sends. Null until known
+  let signalStatus = $state<VideoSignalStatus | null>(null);
+  const signalLabel = $derived.by(() => {
+    if (!signalStatus) return "";
+    if (signalStatus.off) return "none, HDMI is turned off";
+    const signal = signalStatus.signal;
+    if (!signal) return "none, no display detected";
+    const rate = `${signal.refresh} ${signal.interlaced ? "fields/s" : "Hz"}`;
+    return `${signal.width}×${signal.height}, ${rate}${signal.displayDetected ? "" : " (no display detected)"}`;
   });
 
   let applying = $state(false);
@@ -156,7 +170,18 @@
     applying = false;
   }
 
-  onMount(load);
+  export async function loadSignal() {
+    // Without it, only its line is missing: no need for an error
+    signalStatus = await api.get<VideoSignalStatus>("/getVideoSignal", { silent: true }).catch(() => null);
+  }
+
+  onMount(() => {
+    load();
+    loadSignal();
+    // The signal may be another one after a reboot
+    socket.on("connect", loadSignal);
+    return () => socket.off("connect", loadSignal);
+  });
 
   async function openEditor() {
     configTxt = "";
@@ -202,8 +227,11 @@
       {/if}
     </Field>
     <p class="text-xs text-muted-foreground">{detail}</p>
-    {#if currentLabel}
-      <p class="text-sm">Current: <span class="font-medium">{currentLabel}</span></p>
+    {#if selectedLabel || signalLabel}
+      <div class="space-y-1 text-sm">
+        {#if selectedLabel}<p>Selected: <span class="font-medium">{selectedLabel}</span></p>{/if}
+        {#if signalLabel}<p>Current signal out: <span class="font-medium">{signalLabel}</span></p>{/if}
+      </div>
     {/if}
     <div class="flex flex-wrap gap-2">
       <Button disabled={player.overlayActive || applying || !changed} onclick={apply}>

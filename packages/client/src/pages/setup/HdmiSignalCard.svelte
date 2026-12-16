@@ -4,8 +4,11 @@
   import { toast } from "svelte-sonner";
   import { send } from "$lib/api";
 
+  let { onchanged }: { onchanged: () => void } = $props();
+
   async function setSignal(on: boolean) {
     if (await send(on ? "/hdmi_on" : "/hdmi_off")) toast.success(`HDMI signal turned ${on ? "on" : "off"}`);
+    onchanged();
   }
 </script>
 
