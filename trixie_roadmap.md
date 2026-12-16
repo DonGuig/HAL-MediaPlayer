@@ -187,6 +187,8 @@ The three big breaking changes:
 - [x] Composite PAL / NTSC hidden on Pi 5.
 - [x] The raw editor only covers `config.txt`, and says that `cmdline.txt` exists and why it isn't editable.
 - [x] Video output reworked: HDMI or Composite, then a dropdown. HDMI: "Let the display decide" or a forced signal (2160p60–24, hidden on Pi 3; 1080p60–24; 1080i60/50; 720p60/50; 576p50, 480p60, 576i50, 480i60), each written as `video=HDMI-A-1:<W>x<H>M@<rate>[i]D`. Composite: PAL, NTSC, SECAM, NTSC-J, PAL-M, PAL-N, PAL60 (`vc4.tv_norm=PAL` on a 525-line mode). The current setting is read back from `cmdline.txt` (`GET /api/getVideoOutput`) and changes go through an Apply button.
+  - [x] Computer and projector resolutions added (2560x1440, 1920x1200, 1600x1200, 1280x1024, 1280x800, 1024x768 at 60, 50, 30, 25 and 24 Hz). 2560x1440 is hidden on Pi 3 (2048 pixels wide at most), and 1024x768 has no 24 Hz (pixel clock below HDMI's minimum). 1920x1200 and 2560x1440 at 60 Hz ask for reduced blanking (`MR`): without it, 1920x1200 is over the Pi 3's 162 MHz limit. The kernel uses these timings only when the display doesn't list the mode itself.
+  - [ ] Verify on hardware: 1920x1200 at 60 Hz on a Pi 3, with the display on at startup, then off.
   - [ ] Verify on hardware: interlaced HDMI (1080i, 576i, 480i), 4K on Pi 4, and each composite norm, SECAM and PAL60 especially.
 
 **Setup, audio**

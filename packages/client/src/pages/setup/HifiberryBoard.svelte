@@ -69,7 +69,8 @@
 <div class="space-y-2">
   <Field id="hifiberry-board" label="HiFiBerry board">
     <div class="flex gap-2">
-      <Select id="hifiberry-board" {groups} {value} disabled={player.overlayActive || !known || applying} onchange={(v) => (choice = v)} />
+      <!-- As wide as its longest option, or less on a small screen -->
+      <Select id="hifiberry-board" class="w-auto" {groups} {value} disabled={player.overlayActive || !known || applying} onchange={(v) => (choice = v)} />
       <Button disabled={player.overlayActive || !known || applying || value === current} onclick={apply}>
         {#if applying}<LoaderIcon class="animate-spin" />{/if}Apply
       </Button>

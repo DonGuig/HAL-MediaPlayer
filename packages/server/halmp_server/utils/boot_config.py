@@ -39,6 +39,17 @@ HDMI_MODES = {
     "576i50": (720, 576, 50, True),
     "480i60": (720, 480, 60, True),
 }
+# Computer screens and projectors: "1920x1200p60"...
+for _width, _height in ((2560, 1440), (1920, 1200), (1600, 1200), (1280, 1024), (1280, 800), (1024, 768)):
+    for _refresh in (60, 50, 30, 25, 24):
+        HDMI_MODES[f"{_width}x{_height}p{_refresh}"] = (_width, _height, _refresh, False)
+# Its pixel clock (24 MHz) is below the 25 MHz minimum of HDMI
+del HDMI_MODES["1024x768p24"]
+# Modes asked with reduced blanking, as these screens use. Without it, 1920x1200 takes 193 MHz,
+# and the Pi 3 stops at 162.
+HDMI_REDUCED_BLANKING = ("2560x1440p60", "1920x1200p60")
+# The Pi 3 can't display anything wider
+PI3_MAX_WIDTH = 2048
 HDMI_AUTO = "auto"
 
 # Composite norms: id -> vc4.tv_norm value and line count (576 = 625 lines/50 Hz, 480 = 525 lines/60 Hz).
@@ -59,8 +70,10 @@ def hdmi_cmdline(mode: str) -> list:
     if mode == HDMI_AUTO:
         return []
     width, height, refresh, interlaced = HDMI_MODES[mode]
-    # M: CVT timings if the display's EDID has no matching mode; D: output on even with no display detected
-    return [f"video=HDMI-A-1:{width}x{height}M@{refresh}{'i' if interlaced else ''}D"]
+    # M: CVT timings if the display's EDID has no matching mode, R: with reduced blanking;
+    # D: output on even with no display detected
+    timings = "MR" if mode in HDMI_REDUCED_BLANKING else "M"
+    return [f"video=HDMI-A-1:{width}x{height}{timings}@{refresh}{'i' if interlaced else ''}D"]
 
 
 def composite_cmdline(norm: str) -> list:
@@ -73,8 +86,8 @@ def video_settings(output: str, mode: str):
     if output == "HDMI":
         if mode != HDMI_AUTO and mode not in HDMI_MODES:
             raise ValueError("Unknown HDMI mode %s" % mode)
-        if mode.startswith("2160") and get_pi_model() == "pi3":
-            raise ValueError("4K output needs a Raspberry Pi 4 or 5")
+        if mode != HDMI_AUTO and HDMI_MODES[mode][0] > PI3_MAX_WIDTH and get_pi_model() == "pi3":
+            raise ValueError("This resolution needs a Raspberry Pi 4 or 5")
         return ["common.txt"], hdmi_cmdline(mode)
     if output == "Composite":
         if mode not in COMPOSITE_NORMS:

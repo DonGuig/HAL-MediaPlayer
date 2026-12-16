@@ -22,7 +22,20 @@
 
   const hdmiMode = (id: string, size: string, rate: string): SelectOption => ({ value: id, label: `${id} (${size}, ${rate})` });
 
-  // The Pi 3 can't output 4K
+  const RATES = ["60", "50", "30", "25", "24"];
+  // Computer screens and projectors, with the names used in their specifications
+  const computerSizes = [
+    { width: 2560, height: 1440, name: "QHD" },
+    { width: 1920, height: 1200, name: "WUXGA" },
+    { width: 1600, height: 1200, name: "UXGA" },
+    { width: 1280, height: 1024, name: "SXGA" },
+    { width: 1280, height: 800, name: "WXGA" },
+    { width: 1024, height: 768, name: "XGA" },
+  ];
+  // The Pi 3 can't output anything wider
+  const PI3_MAX_WIDTH = 2048;
+
+  // The same modes as in the server's boot_config.py
   const hdmiGroups = $derived<SelectGroup[]>([
     { label: null, options: [{ value: "auto", label: "Let the display decide" }] },
     ...(player.piModel === "pi3"
@@ -30,13 +43,13 @@
       : [
           {
             label: "4K UHD",
-            options: ["60", "50", "30", "25", "24"].map((r) => hdmiMode(`2160p${r}`, "3840×2160", `${r} Hz`)),
+            options: RATES.map((r) => hdmiMode(`2160p${r}`, "3840×2160", `${r} Hz`)),
           },
         ]),
     {
       label: "Full HD",
       options: [
-        ...["60", "50", "30", "25", "24"].map((r) => hdmiMode(`1080p${r}`, "1920×1080", `${r} Hz`)),
+        ...RATES.map((r) => hdmiMode(`1080p${r}`, "1920×1080", `${r} Hz`)),
         ...["60", "50"].map((r) => hdmiMode(`1080i${r}`, "1920×1080", `${r} fields/s`)),
       ],
     },
@@ -49,6 +62,18 @@
         hdmiMode("576i50", "720×576", "50 fields/s"),
         hdmiMode("480i60", "720×480", "60 fields/s"),
       ],
+    },
+    {
+      label: "Computer screens and projectors",
+      options: computerSizes
+        .filter(({ width }) => player.piModel !== "pi3" || width <= PI3_MAX_WIDTH)
+        .flatMap(({ width, height, name }) =>
+          // HDMI can't carry 1024×768 at 24 Hz: its pixel clock is too low
+          RATES.filter((r) => width !== 1024 || r !== "24").map((r) => ({
+            value: `${width}x${height}p${r}`,
+            label: `${width}×${height} (${name}, ${r} Hz)`,
+          })),
+        ),
     },
   ]);
 
@@ -171,9 +196,9 @@
     {/if}
     <Field id="video-mode" label={output === "HDMI" ? "Signal" : "Standard"}>
       {#if output === "HDMI"}
-        <Select id="video-mode" groups={hdmiGroups} value={hdmi} disabled={player.overlayActive} onchange={(v) => (hdmi = v)} />
+        <Select id="video-mode" class="w-auto max-w-full" groups={hdmiGroups} value={hdmi} disabled={player.overlayActive} onchange={(v) => (hdmi = v)} />
       {:else}
-        <Select id="video-mode" groups={compositeGroups} value={composite} disabled={player.overlayActive} onchange={(v) => (composite = v)} />
+        <Select id="video-mode" class="w-auto max-w-full" groups={compositeGroups} value={composite} disabled={player.overlayActive} onchange={(v) => (composite = v)} />
       {/if}
     </Field>
     <p class="text-xs text-muted-foreground">{detail}</p>

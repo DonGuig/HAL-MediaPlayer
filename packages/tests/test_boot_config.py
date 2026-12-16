@@ -1,4 +1,4 @@
-"""Tests the HiFiBerry part of utils/boot_config.py, without a Pi:
+"""Tests the HiFiBerry boards and video modes of utils/boot_config.py, without a Pi:
 uv run --project packages/server python packages/tests/test_boot_config.py"""
 import importlib.util
 import re
@@ -80,6 +80,38 @@ class HifiberryTest(unittest.TestCase):
     def test_client_lists_the_same_boards(self):
         source = (PACKAGES / "client/src/pages/setup/HifiberryBoard.svelte").read_text()
         self.assertEqual(sorted(re.findall(r'value: "([\w-]+)", label', source)), sorted(bc.hifiberry_boards()))
+
+
+class HdmiModesTest(unittest.TestCase):
+
+    def test_every_mode_is_read_back(self):
+        for mode in (bc.HDMI_AUTO, *bc.HDMI_MODES):
+            cmdline = bc.replace_cmdline_values("console=tty1 rootwait\n", bc.hdmi_cmdline(mode))
+            self.assertEqual(bc.video_mode_from_cmdline(cmdline), {"videoOutput": "HDMI", "mode": mode})
+
+    def test_kernel_values(self):
+        for mode, value in {
+                "1080p60": "1920x1080M@60D",
+                "1080i50": "1920x1080M@50iD",
+                "1920x1200p60": "1920x1200MR@60D",
+                "1920x1200p50": "1920x1200M@50D",
+                "2560x1440p60": "2560x1440MR@60D",
+                "1024x768p25": "1024x768M@25D",
+        }.items():
+            self.assertEqual(bc.hdmi_cmdline(mode), ["video=HDMI-A-1:" + value])
+        self.assertNotIn("1024x768p24", bc.HDMI_MODES)
+
+    def test_pi3_width_limit(self):
+        for model, refused in (("pi3", True), ("pi4", False), ("pi5", False)):
+            with mock.patch.object(bc, "get_pi_model", return_value=model):
+                bc.video_settings("HDMI", "auto")
+                bc.video_settings("HDMI", "1920x1200p60")
+                for mode in ("2160p30", "2560x1440p24"):
+                    if refused:
+                        with self.assertRaises(ValueError):
+                            bc.video_settings("HDMI", mode)
+                    else:
+                        bc.video_settings("HDMI", mode)
 
 
 if __name__ == "__main__":
